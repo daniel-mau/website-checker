@@ -1,0 +1,28 @@
+name: Takt
+
+# Stellt cron-job.org auf den Takt aus schedule.json ein (Aenderung kommt von der Steuerseite).
+on:
+  push:
+    branches: [main]
+    paths: [schedule.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: takt
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Takt bei cron-job.org einstellen
+        env:
+          CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
+        run: python3 takt.py
