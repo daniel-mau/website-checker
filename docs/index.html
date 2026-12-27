@@ -4,281 +4,411 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Checker">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <title>Website-Checker</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous"></script>
 <style>
   :root {
-    --bg: #f4f2ec; --card: #ffffff; --ink: #1d2327; --muted: #5f6b72; --line: #e2ded4;
-    --accent: #0f5c63; --accent-ink: #ffffff;
-    --ok: #1f7a4d; --ok-bg: #e5f4ec; --info: #1d4f91; --info-bg: #e6eefa;
-    --warn: #a35a06; --warn-bg: #fbf0df; --off-bg: #ededed; --danger: #b3261e;
-    --radius: 14px;
+    --bg: #F2F2F7; --cell: #FFFFFF; --cell-hi: #E5E5EA; --label: #000000; --label2: rgba(60,60,67,.6); --label3: rgba(60,60,67,.3);
+    --sep: rgba(60,60,67,.18); --fill: rgba(120,120,128,.12); --fill2: rgba(120,120,128,.08);
+    --blue: #007AFF; --green: #34C759; --orange: #FF9500; --red: #FF3B30; --gray: #8E8E93; --indigo: #5856D6; --teal: #30B0C7;
+    --nav: rgba(242,242,247,.78); --sheet: #F2F2F7; --shadow: 0 1px 0 rgba(0,0,0,.02);
+    --r: 12px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #121618; --card: #1b2124; --ink: #e9eef0; --muted: #9aa8ae; --line: #2b3337;
-      --accent: #4fb3b8; --accent-ink: #0b1314;
-      --ok: #5fd39a; --ok-bg: #16302a; --info: #8db8f2; --info-bg: #1a2535;
-      --warn: #f0b35c; --warn-bg: #33281a; --off-bg: #262626; --danger: #ff8a80;
+      --bg: #000000; --cell: #1C1C1E; --cell-hi: #2C2C2E; --label: #FFFFFF; --label2: rgba(235,235,245,.6); --label3: rgba(235,235,245,.3);
+      --sep: rgba(84,84,88,.55); --fill: rgba(118,118,128,.24); --fill2: rgba(118,118,128,.16);
+      --blue: #0A84FF; --green: #30D158; --orange: #FF9F0A; --red: #FF453A; --gray: #8E8E93; --indigo: #5E5CE6; --teal: #40C8E0;
+      --nav: rgba(18,18,18,.72); --sheet: #1C1C1E;
     }
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
   body {
-    margin: 0; background: var(--bg); color: var(--ink);
-    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    -webkit-font-smoothing: antialiased;
+    margin: 0; background: var(--bg); color: var(--label);
+    font: 17px/1.35 -apple-system, "SF Pro Text", BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    letter-spacing: -.01em; -webkit-font-smoothing: antialiased;
   }
-  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; padding-top: max(20px, env(safe-area-inset-top)); }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
-  h1 { font-size: 1.5rem; margin: 0; }
-  .lead { color: var(--muted); margin: 0 0 16px; font-size: .95rem; }
-  h2 { font-size: 1rem; margin: 0 0 12px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
-  .narrow { max-width: 420px; margin: 12vh auto 0; }
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    border: 1px solid var(--line); background: var(--card); color: var(--ink);
-    font: inherit; font-weight: 600; font-size: .9rem; padding: 8px 12px; border-radius: 10px;
-    cursor: pointer; text-decoration: none; min-height: 40px;
-  }
-  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-  .btn.danger { color: var(--danger); }
-  .btn:disabled { opacity: .4; cursor: not-allowed; }
-  .row { display: flex; flex-wrap: wrap; gap: 8px; }
-  .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-
-  .task { padding: 0; overflow: hidden; }
-  .task .head { padding: 14px 16px 12px; }
-  .task .title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .task .name { font-weight: 700; font-size: 1.08rem; }
-  .tag { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
-  .status { margin-top: 10px; border-radius: 10px; padding: 10px 12px; }
-  .status .big { font-weight: 700; }
-  .status .small { font-size: .88rem; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
-  .status.ok { background: var(--ok-bg); } .status.ok .big { color: var(--ok); }
-  .status.info { background: var(--info-bg); } .status.info .big { color: var(--info); }
-  .status.warn { background: var(--warn-bg); } .status.warn .big { color: var(--warn); }
-  .status.off, .status.wait { background: var(--off-bg); }
-  .meta { font-size: .88rem; color: var(--muted); margin-top: 10px; display: grid; gap: 3px; }
-  .meta a { overflow-wrap: anywhere; }
-  .topic { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .task .actions { border-top: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 6px; }
-
-  ul.list { list-style: none; margin: 0; padding: 0; }
-  ul.list li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: .92rem; }
-  ul.list li:first-child { border-top: 0; }
-  ul.list .when { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; background: var(--muted); }
-  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.run { background: var(--accent); }
-
-  form { display: grid; gap: 14px; }
-  label { display: grid; gap: 6px; font-size: .9rem; font-weight: 600; }
-  label small { font-weight: 400; color: var(--muted); }
-  label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
-  label.check input { width: auto; min-height: 0; }
-  input, select {
-    font: inherit; font-weight: 400; color: var(--ink); background: var(--bg);
-    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; width: 100%;
-  }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
-  @media (max-width: 480px) { .grid3 { grid-template-columns: 1fr 1fr; } .grid2 { grid-template-columns: 1fr; } h1 { font-size: 1.2rem; } }
-  header .row { flex-wrap: nowrap; }
-  .note { font-size: .86rem; color: var(--muted); margin: 0; }
-  .banner { border-radius: 10px; padding: 12px 14px; font-size: .92rem; margin-bottom: 12px; }
-  .banner.warn { background: var(--warn-bg); color: var(--warn); }
-  .banner.info { background: var(--info-bg); color: var(--info); }
-  .banner ol { margin: 8px 0 0; padding-left: 20px; }
-  .muted { color: var(--muted); }
-  details summary { cursor: pointer; font-weight: 600; }
-  details ol { padding-left: 20px; margin: 10px 0; }
-  details li { margin: 4px 0; }
-  code { font-size: .85em; background: var(--bg); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
-  #editor { border: 2px solid var(--accent); }
-  #toast {
-    position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-    background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: .92rem;
-    opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100% - 32px); z-index: 10;
-  }
-  #toast.show { opacity: 1; }
-  a { color: var(--accent); }
+  button, input, select { font: inherit; color: inherit; letter-spacing: inherit; }
+  a { color: var(--blue); text-decoration: none; }
   [hidden] { display: none !important; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
+
+  /* Navigation */
+  .navbar {
+    position: sticky; top: 0; z-index: 20; padding-top: env(safe-area-inset-top);
+    background: var(--nav); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: .5px solid transparent; transition: border-color .2s;
+  }
+  .navbar.scrolled { border-bottom-color: var(--sep); }
+  .navbar .wrap { height: 44px; display: flex; align-items: center; justify-content: space-between; }
+  .nav-title { font-weight: 600; font-size: 17px; opacity: 0; transition: opacity .2s; }
+  .navbar.scrolled .nav-title { opacity: 1; }
+  .nav-actions { display: flex; align-items: center; gap: 4px; }
+  .large-title { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: .01em; margin: 4px 0 2px; }
+  .lead { color: var(--label2); font-size: 15px; margin: 0 0 20px; }
+
+  .text-btn { background: none; border: 0; color: var(--blue); padding: 8px 6px; cursor: pointer; font-size: 17px; border-radius: 8px; }
+  .text-btn.strong { font-weight: 600; }
+  .text-btn:disabled { color: var(--label3); cursor: default; }
+  .icon-btn { background: none; border: 0; color: var(--blue); width: 36px; height: 36px; display: grid; place-items: center; border-radius: 18px; cursor: pointer; }
+  .icon-btn:active, .text-btn:active { opacity: .5; }
+  .icon-btn svg { width: 22px; height: 22px; }
+  .icon-btn.spin svg { animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Gruppen wie in den iOS-Einstellungen */
+  .sec-head { font-size: 13px; font-weight: 400; text-transform: uppercase; letter-spacing: .02em; color: var(--label2); margin: 0 0 7px 16px; }
+  .sec-head-row { display: flex; justify-content: space-between; align-items: flex-end; margin: 0 0 4px; }
+  .sec-head-row .sec-head { margin-bottom: 9px; }
+  .sec-foot { font-size: 13px; color: var(--label2); margin: 7px 16px 0; line-height: 1.35; }
+  section.block { margin-bottom: 34px; }
+  .group { background: var(--cell); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); }
+  .cell { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 11px 16px; }
+  .cell + .cell::before, .cell + .divided::before, .divided + .cell::before {
+    content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: .5px solid var(--sep);
+  }
+  .cell.indent-icon + .cell::before { left: 58px; }
+  .cell .grow { flex: 1; min-width: 0; }
+  .cell .value { color: var(--label2); text-align: right; overflow-wrap: anywhere; }
+  .cell.action { color: var(--blue); cursor: pointer; background: none; border: 0; width: 100%; text-align: left; font-size: 17px; }
+  .cell.action.destructive { color: var(--red); }
+  .cell.action:disabled { color: var(--label3); cursor: default; }
+  .cell.action:not(:disabled):active, .tap:active { background: var(--cell-hi); }
+  .cell.field { padding-top: 8px; padding-bottom: 8px; }
+  .cell.field label, .cell.stack label { display: block; font-size: 13px; color: var(--label2); margin-bottom: 2px; }
+  .cell.stack { display: block; }
+  .cell input:not([type=checkbox]), .cell select {
+    width: 100%; border: 0; outline: 0; background: transparent; padding: 4px 0; min-height: 30px; font-size: 17px;
+  }
+  .cell select { appearance: none; -webkit-appearance: none; color: var(--label2); text-align: right; text-align-last: right; cursor: pointer; }
+  .cell.select-row select { width: auto; }
+  .cell input::placeholder { color: var(--label3); }
+  .chev { color: var(--label3); font-size: 15px; }
+
+  /* Schalter */
+  input.switch { appearance: none; -webkit-appearance: none; width: 51px; height: 31px; border-radius: 16px; background: var(--fill); position: relative; flex: none; cursor: pointer; transition: background .2s; margin: 0; }
+  input.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.15), 0 3px 1px rgba(0,0,0,.06); transition: transform .2s; }
+  input.switch:checked { background: var(--green); }
+  input.switch:checked::after { transform: translateX(20px); }
+
+  /* Segmented Control */
+  .segmented { display: flex; background: var(--fill); border-radius: 9px; padding: 2px; margin-bottom: 22px; }
+  .segmented button { flex: 1; border: 0; background: none; padding: 6px 8px; border-radius: 7px; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .segmented button.on { background: var(--cell); box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 3px 1px rgba(0,0,0,.04); font-weight: 600; }
+  @media (prefers-color-scheme: dark) { .segmented button.on { background: #636366; } }
+  .segmented.locked button:not(.on) { opacity: .35; pointer-events: none; }
+
+  /* Buttons */
+  .btn-fill { display: block; width: 100%; border: 0; border-radius: 12px; background: var(--blue); color: #fff; font-weight: 600; font-size: 17px; padding: 14px; cursor: pointer; }
+  .btn-fill:disabled { opacity: .4; }
+  .chip { border: 0; background: var(--fill2); color: var(--blue); border-radius: 999px; padding: 7px 13px; font-size: 15px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .chip.red { color: var(--red); }
+  .chip:disabled { color: var(--label3); cursor: default; }
+  .chip:not(:disabled):active { opacity: .55; }
+  .mini { border: 0; background: var(--fill2); color: var(--blue); border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 600; cursor: pointer; flex: none; }
+
+  /* Aufgaben */
+  .task { margin-bottom: 14px; }
+  .task-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; }
+  .tile { width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; flex: none; color: #fff; }
+  .tile svg { width: 24px; height: 24px; }
+  .tile.hostel { background: linear-gradient(160deg, #FF9F43, #FF6B3D); }
+  .tile.web { background: linear-gradient(160deg, #4DA3FF, #2F6BFF); }
+  .task-name { font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+  .task-sub { font-size: 13px; color: var(--label2); margin-top: 1px; }
+  .pill { margin-left: auto; flex: none; font-size: 12px; font-weight: 600; padding: 4px 9px; border-radius: 999px; letter-spacing: .01em; }
+  .pill.ok { background: color-mix(in srgb, var(--green) 18%, transparent); color: var(--green); }
+  .pill.info { background: color-mix(in srgb, var(--blue) 15%, transparent); color: var(--blue); }
+  .pill.warn { background: color-mix(in srgb, var(--orange) 18%, transparent); color: var(--orange); }
+  .pill.off, .pill.wait { background: var(--fill); color: var(--label2); }
+  .task-status { margin: 0 16px 12px; padding: 10px 12px; border-radius: 10px; background: var(--fill2); font-size: 15px; }
+  .task-status b { font-weight: 600; }
+  .task-status .small { color: var(--label2); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+  .task-status.ok { background: color-mix(in srgb, var(--green) 12%, transparent); }
+  .task-status.ok b { color: var(--green); }
+  .task-status.warn { background: color-mix(in srgb, var(--orange) 12%, transparent); }
+  .task-status.warn b { color: var(--orange); }
+  .kv { font-size: 15px; }
+  .kv .k { color: var(--label2); width: 76px; flex: none; }
+  .kv .v { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .kv .v.ellip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 13px; }
+  .task-actions { display: flex; gap: 8px; padding: 12px 16px 14px; overflow-x: auto; scrollbar-width: none; border-top: .5px solid var(--sep); }
+  .task-actions::-webkit-scrollbar { display: none; }
+
+  /* Karten */
+  #map { height: 240px; background: var(--fill); }
+  .mini-map { height: 170px; background: var(--fill); }
+  .map-empty { display: grid; place-items: center; height: 100%; color: var(--label2); font-size: 15px; }
+  .leaflet-container { font: inherit; background: var(--fill); }
+  .leaflet-control-attribution { font-size: 10px !important; background: color-mix(in srgb, var(--cell) 75%, transparent) !important; color: var(--label2) !important; }
+  .leaflet-control-attribution a { color: var(--label2) !important; }
+  .leaflet-popup-content-wrapper { border-radius: 12px; background: var(--cell); color: var(--label); box-shadow: 0 8px 30px rgba(0,0,0,.18); }
+  .leaflet-popup-tip { background: var(--cell); }
+  .leaflet-popup-content { margin: 10px 14px; font-size: 14px; line-height: 1.35; }
+  .leaflet-popup-content b { font-size: 15px; }
+  .leaflet-control-zoom a { background: var(--cell) !important; color: var(--label) !important; border-color: var(--sep) !important; }
+  .pin { display: block; width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); background: var(--blue); }
+  .pin.ok { background: var(--green); animation: pulse 1.8s ease-out infinite; }
+  .pin.warn { background: var(--orange); }
+  .pin.off, .pin.wait { background: var(--gray); }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 60%, transparent), 0 2px 8px rgba(0,0,0,.35); } 100% { box-shadow: 0 0 0 16px transparent, 0 2px 8px rgba(0,0,0,.35); } }
+
+  /* Listen */
+  .row-list .cell { font-size: 15px; }
+  .row-list .when { color: var(--label2); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: 14px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gray); flex: none; }
+  .dot.ok { background: var(--green); } .dot.warn { background: var(--orange); } .dot.run { background: var(--blue); animation: blink 1s infinite alternate; }
+  @keyframes blink { to { opacity: .3; } }
+  .empty { color: var(--label2); font-size: 15px; }
+
+  /* Hinweise */
+  .callout { border-radius: var(--r); padding: 14px 16px; margin-bottom: 22px; font-size: 15px; background: color-mix(in srgb, var(--orange) 14%, var(--cell)); }
+  .callout b { display: block; margin-bottom: 4px; }
+  .callout ol { margin: 6px 0 0; padding-left: 20px; }
+  .callout code, .sec-foot code, .cell code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .85em; background: var(--fill); padding: 1px 5px; border-radius: 5px; }
+
+  /* Anmeldung und Einrichtung */
+  .auth { max-width: 400px; margin: 0 auto; padding: max(12vh, env(safe-area-inset-top)) 16px 40px; text-align: center; }
+  .appicon { width: 76px; height: 76px; border-radius: 18px; margin: 0 auto 16px; display: grid; place-items: center; color: #fff;
+    background: linear-gradient(150deg, #5AC8FA, #007AFF 55%, #5856D6); box-shadow: 0 10px 30px rgba(0,122,255,.28); }
+  .appicon svg { width: 40px; height: 40px; }
+  .auth h1 { font-size: 28px; font-weight: 700; margin: 0 0 6px; }
+  .auth .sub { color: var(--label2); font-size: 15px; margin: 0 0 24px; }
+  .auth .group { text-align: left; margin-bottom: 16px; }
+  .auth .msg { color: var(--red); font-size: 14px; min-height: 20px; margin-top: 12px; }
+  .auth details { text-align: left; margin-top: 22px; font-size: 14px; color: var(--label2); }
+  .auth details summary { cursor: pointer; color: var(--blue); }
+  details ol { padding-left: 20px; } details li { margin: 4px 0; }
+  .boot { display: grid; place-items: center; height: 70vh; color: var(--label2); }
+
+  /* Sheet */
+  .sheet-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,0); transition: background .3s; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet-backdrop.open { background: rgba(0,0,0,.4); }
+  .sheet { width: 100%; max-width: 620px; max-height: calc(100% - 40px - env(safe-area-inset-top)); background: var(--sheet); border-radius: 14px 14px 0 0;
+    transform: translateY(100%); transition: transform .34s cubic-bezier(.32,.72,0,1); display: flex; flex-direction: column; box-shadow: 0 -10px 40px rgba(0,0,0,.2); }
+  .sheet-backdrop.open .sheet { transform: none; }
+  @media (prefers-color-scheme: dark) { .sheet .group { background: #2C2C2E; } .sheet .segmented button.on { background: #636366; } }
+  .sheet-grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--label3); margin: 6px auto 0; }
+  .sheet-bar { display: flex; align-items: center; justify-content: space-between; padding: 4px 8px 8px; }
+  .sheet-title { font-weight: 600; font-size: 17px; }
+  .sheet-body { overflow-y: auto; padding: 8px 16px calc(28px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+  .sheet-body .group { margin-bottom: 8px; }
+  .sheet-body .sec-foot { margin-bottom: 22px; }
+  .place-hint { font-size: 13px; color: var(--label2); padding: 8px 16px 10px; }
+
+  /* Toast */
+  #toast { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translate(-50%, -140%); z-index: 60;
+    background: color-mix(in srgb, var(--cell) 88%, transparent); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%);
+    color: var(--label); padding: 11px 18px; border-radius: 22px; font-size: 15px; font-weight: 500; max-width: calc(100% - 32px);
+    box-shadow: 0 10px 40px rgba(0,0,0,.16), 0 0 0 .5px var(--sep); transition: transform .35s cubic-bezier(.32,.72,0,1); text-align: center; }
+  #toast.show { transform: translate(-50%, 0); }
+  footer { color: var(--label3); font-size: 12px; text-align: center; padding: 10px 0 calc(30px + env(safe-area-inset-bottom)); }
+  footer a { color: var(--label2); }
 </style>
 </head>
 <body>
-<main>
-  <!-- Wird geladen -->
-  <section id="bootView" class="card narrow muted">Lade …</section>
+<div id="toast" role="status"></div>
 
-  <!-- Anmeldung -->
-  <section id="loginView" class="card narrow" hidden>
-    <h1 style="margin-bottom:14px">Website-Checker</h1>
+<!-- Laden -->
+<div id="bootView" class="boot">Lade …</div>
+
+<!-- Anmeldung -->
+<div id="loginView" hidden>
+  <div class="auth">
+    <div class="appicon" data-icon="logo"></div>
+    <h1>Website-Checker</h1>
+    <p class="sub">Melde dich an, um deine Aufgaben zu sehen.</p>
     <form id="loginForm">
-      <label>Passwort <input id="fLoginPw" type="password" autocomplete="current-password" required></label>
-      <label class="check"><input id="fStay" type="checkbox" checked> Auf diesem Gerät angemeldet bleiben</label>
-      <button class="btn primary" type="submit" id="loginBtn">Anmelden</button>
-      <p class="note" id="loginMsg"></p>
-    </form>
-  </section>
-
-  <!-- Ersteinrichtung -->
-  <section id="setupView" class="card narrow" hidden style="margin-top:6vh">
-    <h1 style="margin-bottom:6px">Einrichten</h1>
-    <p class="note" style="margin-bottom:14px">Einmalig: Lege ein Login-Passwort fest. Damit werden alle Aufgaben verschlüsselt, und ohne dieses Passwort sieht niemand etwas, auch nicht im Repo. Zum Speichern braucht die Seite deinen GitHub-Schlüssel.</p>
-    <form id="setupForm">
-      <label>GitHub-Schlüssel (Fine-grained token) <input id="fSetupToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" required></label>
-      <label>Login-Passwort <small>Mindestens 12 Zeichen. Am besten ein Satz aus mehreren Wörtern.</small>
-        <input id="fSetupPw" type="password" autocomplete="new-password" required></label>
-      <label>Passwort wiederholen <input id="fSetupPw2" type="password" autocomplete="new-password" required></label>
-      <button class="btn primary" type="submit" id="setupBtn">Verschlüsselung einrichten</button>
-      <p class="note" id="setupMsg"></p>
-    </form>
-    <details style="margin-top:14px">
-      <summary>So erstellst du den GitHub-Schlüssel</summary>
-      <ol class="keyHelp"></ol>
-    </details>
-  </section>
-
-  <!-- App -->
-  <div id="appView" hidden>
-    <header>
-      <h1>Website-Checker</h1>
-      <div class="row">
-        <button class="btn" id="reload" type="button">↻</button>
-        <button class="btn" id="logout" type="button">Abmelden</button>
+      <div class="group">
+        <div class="cell"><input id="fLoginPw" type="password" placeholder="Passwort" autocomplete="current-password" required></div>
+        <label class="cell"><span class="grow">Angemeldet bleiben</span><input id="fStay" type="checkbox" class="switch" checked></label>
       </div>
-    </header>
+      <button class="btn-fill" type="submit" id="loginBtn">Anmelden</button>
+      <div class="msg" id="loginMsg"></div>
+    </form>
+  </div>
+</div>
+
+<!-- Ersteinrichtung -->
+<div id="setupView" hidden>
+  <div class="auth">
+    <div class="appicon" data-icon="logo"></div>
+    <h1>Einrichten</h1>
+    <p class="sub">Lege einmalig ein Login-Passwort fest. Damit werden alle Aufgaben verschlüsselt. Ohne dieses Passwort sieht niemand etwas, auch nicht im Repo.</p>
+    <form id="setupForm">
+      <div class="group">
+        <div class="cell"><input id="fSetupToken" type="password" placeholder="GitHub-Schlüssel (github_pat_…)" autocomplete="off" spellcheck="false" required></div>
+        <div class="cell"><input id="fSetupPw" type="password" placeholder="Login-Passwort (mind. 12 Zeichen)" autocomplete="new-password" required></div>
+        <div class="cell"><input id="fSetupPw2" type="password" placeholder="Passwort wiederholen" autocomplete="new-password" required></div>
+      </div>
+      <button class="btn-fill" type="submit" id="setupBtn">Verschlüsselung einrichten</button>
+      <div class="msg" id="setupMsg"></div>
+    </form>
+    <details><summary>So erstellst du den GitHub-Schlüssel</summary><ol class="keyHelp"></ol></details>
+  </div>
+</div>
+
+<!-- App -->
+<div id="appView" hidden>
+  <header class="navbar" id="navbar">
+    <div class="wrap">
+      <span class="nav-title">Website-Checker</span>
+      <div class="nav-actions">
+        <button class="icon-btn" id="reload" type="button" aria-label="Aktualisieren" data-icon="refresh"></button>
+        <button class="text-btn" id="logout" type="button">Abmelden</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <h1 class="large-title">Website-Checker</h1>
     <p class="lead" id="lead">Lade …</p>
 
-    <div class="banner warn" id="secretNote" hidden>
-      <b>Letzter Schritt der Einrichtung:</b> Der Checker kann deine Aufgaben erst lesen, wenn er dein Login-Passwort kennt.
+    <div class="callout" id="secretNote" hidden>
+      <b>Letzter Schritt der Einrichtung</b>
+      Der Checker kann deine Aufgaben erst lesen, wenn er dein Login-Passwort kennt.
       <ol>
         <li><a id="secretLink" href="#" target="_blank" rel="noopener">Neues Secret in GitHub anlegen</a></li>
-        <li>Name: <code>VAULT_PASSWORD</code>, Wert: dein Login-Passwort</li>
-        <li>„Add secret“ klicken, dann hier „Alle jetzt prüfen“</li>
+        <li>Name <code>VAULT_PASSWORD</code>, Wert: dein Login-Passwort</li>
+        <li>Speichern, dann hier „Alle jetzt prüfen“</li>
       </ol>
     </div>
-    <div class="banner warn" id="lockNote" hidden>Zum Anlegen, Ändern und für Testläufe unten bei „Zugang“ deinen GitHub-Schlüssel eintragen.</div>
-
-    <div class="between" style="margin-bottom:12px">
-      <h2 style="margin:0">Aufgaben</h2>
-      <button class="btn primary" id="newTask" type="button" data-needs-token>+ Neue Aufgabe</button>
+    <div class="callout" id="lockNote" hidden>
+      <b>Nur lesen</b>
+      Zum Anlegen, Ändern und für Testläufe unten bei „Zugang“ deinen GitHub-Schlüssel eintragen.
     </div>
 
-    <section class="card" id="editor" hidden>
-      <h2 id="editorTitle">Neue Aufgabe</h2>
-      <form id="taskForm" novalidate>
-        <label>Art
-          <select id="fType">
-            <option value="website">Website: melden, wenn sich etwas ändert</option>
-            <option value="hostelworld">Hostelworld: melden, wenn ein Bett frei wird</option>
-          </select>
-        </label>
-        <label>Name <input id="fName" maxlength="60" placeholder="z. B. Konzertkarten Elbphilharmonie"></label>
-        <div data-type="website">
-          <label>Adresse der Seite <input id="fUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://…"></label>
-        </div>
-        <div data-type="website">
-          <label>Nur diesen Bereich beobachten <small>Optional: CSS-Selektor, z. B. <code>#preis</code> oder <code>.ticket-status</code>. Leer lassen für die ganze Seite. Ein Bereich verhindert Fehlalarme durch Werbung oder Uhrzeiten.</small>
-            <input id="fSelector" autocomplete="off" spellcheck="false" placeholder="leer = ganze Seite">
-          </label>
-        </div>
-        <div data-type="hostelworld">
-          <label>Hostelworld-Link <small>Link zur Unterkunft. Daten und Gäste werden automatisch ergänzt.</small>
-            <input id="fHwUrl" type="url" inputmode="url" autocomplete="off">
-          </label>
-        </div>
-        <div class="grid3" data-type="hostelworld">
-          <label>Anreise <input id="fIn" type="date"></label>
-          <label>Abreise <input id="fOut" type="date"></label>
-          <label>Gäste <input id="fGuests" type="number" min="1" max="12" value="1"></label>
-        </div>
-        <div data-type="hostelworld">
-          <label>Erinnern, solange frei
-            <select id="fRemind">
-              <option value="30">alle 30 Minuten</option>
-              <option value="60" selected>jede Stunde</option>
-              <option value="120">alle 2 Stunden</option>
-              <option value="0">nie</option>
-            </select>
-          </label>
-        </div>
-        <label class="check"><input id="fBaseTopic" type="checkbox"> An mein Basisthema melden statt an ein eigenes Thema</label>
-        <p class="note" id="editorNote"></p>
-        <div class="row">
-          <button class="btn primary" type="submit" id="saveTask">Speichern</button>
-          <button class="btn" type="button" id="cancelTask">Abbrechen</button>
-        </div>
-      </form>
+    <section class="block" id="mapSection" hidden>
+      <h3 class="sec-head">Karte</h3>
+      <div class="group"><div id="map"></div></div>
     </section>
 
-    <div id="tasks"></div>
+    <section class="block">
+      <div class="sec-head-row">
+        <h3 class="sec-head">Aufgaben</h3>
+        <button class="text-btn strong" id="newTask" type="button" data-needs-token>Neue Aufgabe</button>
+      </div>
+      <div id="tasks"></div>
+    </section>
 
-    <section class="card">
-      <h2>Zeitplan</h2>
-      <div class="grid2">
-        <label>Alle Aufgaben prüfen
+    <section class="block">
+      <h3 class="sec-head">Zeitplan</h3>
+      <div class="group">
+        <label class="cell select-row">
+          <span class="grow">Alle Aufgaben prüfen</span>
           <select id="fInterval" data-needs-token>
-            <option value="10">alle 10 Minuten</option>
-            <option value="15">alle 15 Minuten</option>
-            <option value="30">alle 30 Minuten</option>
+            <option value="10">alle 10 Min.</option>
+            <option value="15">alle 15 Min.</option>
+            <option value="30">alle 30 Min.</option>
             <option value="60">stündlich</option>
           </select>
+          <span class="chev">›</span>
         </label>
-        <div style="display:grid;align-content:end">
-          <div class="row">
-            <button class="btn" id="saveInterval" type="button" data-needs-token>Takt speichern</button>
-            <button class="btn" id="runAll" type="button" data-needs-token>Alle jetzt prüfen</button>
-            <button class="btn" id="pauseAll" type="button" data-needs-token>Alles pausieren</button>
-          </div>
-        </div>
+        <button class="cell action" id="runAll" type="button" data-needs-token>Alle jetzt prüfen</button>
+        <button class="cell action destructive" id="pauseAll" type="button" data-needs-token>Alles pausieren</button>
       </div>
-      <p class="note" style="margin-top:10px">GitHub startet geplante Läufe oft einige Minuten später als eingestellt. Ein Lauf prüft alle aktiven Aufgaben nacheinander.</p>
+      <p class="sec-foot">GitHub startet geplante Läufe oft einige Minuten später als eingestellt. Ein Lauf prüft alle aktiven Aufgaben nacheinander.</p>
     </section>
 
-    <section class="card">
-      <h2>Letzte Läufe</h2>
-      <ul class="list" id="runs"></ul>
+    <section class="block">
+      <h3 class="sec-head">Letzte Läufe</h3>
+      <div class="group row-list" id="runs"></div>
     </section>
 
-    <section class="card">
-      <h2>Verlauf</h2>
-      <ul class="list" id="history"></ul>
+    <section class="block">
+      <h3 class="sec-head">Verlauf</h3>
+      <div class="group row-list" id="history"></div>
     </section>
 
-    <section class="card">
-      <h2>Zugang</h2>
-      <form id="ntfyForm">
-        <label>Dein ntfy-Basisthema <small>Das Thema, das als Secret <code>NTFY_TOPIC</code> hinterlegt ist. Damit zeigt die Seite die Themen der Aufgaben an, und „In ntfy testen“ öffnet das richtige Thema. Es bleibt nur in diesem Browser.</small>
-          <input id="fNtfy" autocomplete="off" spellcheck="false" placeholder="z. B. aylen-aike-…">
-        </label>
-        <div class="row">
-          <button class="btn primary" type="submit">Thema speichern</button>
-          <button class="btn" type="button" id="ntfyClear">Entfernen</button>
-        </div>
-        <p class="note" id="ntfyState"></p>
+    <section class="block">
+      <h3 class="sec-head">Zugang</h3>
+      <form id="ntfyForm" class="group">
+        <div class="cell field"><div class="grow"><label for="fNtfy">ntfy-Basisthema</label><input id="fNtfy" autocomplete="off" spellcheck="false" placeholder="nicht eingetragen"></div></div>
+        <button class="cell action" type="submit">Thema speichern</button>
+        <button class="cell action destructive" type="button" id="ntfyClear">Thema entfernen</button>
       </form>
-      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
-      <form id="tokenForm">
-        <label>GitHub-Schlüssel (Fine-grained token) <small>Zum Anlegen und Ändern von Aufgaben und für Testläufe über GitHub.</small>
-          <input id="fToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
-        </label>
-        <label class="check"><input id="fRemember" type="checkbox" checked> Auf diesem Gerät merken</label>
-        <div class="row">
-          <button class="btn primary" type="submit">Schlüssel verwenden</button>
-          <button class="btn" type="button" id="tokenClear">Schlüssel entfernen</button>
-        </div>
-        <p class="note" id="tokenState">Nur lesen.</p>
+      <p class="sec-foot" id="ntfyState">Gleicher Wert wie das Secret <code>NTFY_TOPIC</code>. Damit zeigt die Seite die Themen der Aufgaben an. Bleibt nur in diesem Browser.</p>
+
+      <form id="tokenForm" class="group" style="margin-top:22px">
+        <div class="cell field"><div class="grow"><label for="fToken">GitHub-Schlüssel</label><input id="fToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></div></div>
+        <label class="cell"><span class="grow">Auf diesem Gerät merken</span><input id="fRemember" type="checkbox" class="switch" checked></label>
+        <button class="cell action" type="submit">Schlüssel verwenden</button>
+        <button class="cell action destructive" type="button" id="tokenClear">Schlüssel entfernen</button>
       </form>
-      <details style="margin-top:14px">
-        <summary>So erstellst du den GitHub-Schlüssel</summary>
-        <ol class="keyHelp"></ol>
-      </details>
+      <p class="sec-foot" id="tokenState">Nur lesen.</p>
+      <details class="sec-foot" style="margin-top:10px"><summary style="color:var(--blue);cursor:pointer">So erstellst du den GitHub-Schlüssel</summary><ol class="keyHelp"></ol></details>
     </section>
 
-    <p class="note" id="footer"></p>
+    <footer id="footer"></footer>
+  </main>
+</div>
+
+<!-- Bearbeiten (Sheet) -->
+<div class="sheet-backdrop" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="editorTitle">
+    <div class="sheet-grabber"></div>
+    <div class="sheet-bar">
+      <button class="text-btn" id="cancelTask" type="button">Abbrechen</button>
+      <span class="sheet-title" id="editorTitle">Neue Aufgabe</span>
+      <button class="text-btn strong" id="saveTask" type="submit" form="taskForm">Sichern</button>
+    </div>
+    <form id="taskForm" class="sheet-body" novalidate>
+      <div class="segmented" id="typeSeg">
+        <button type="button" data-v="website" class="on">Website</button>
+        <button type="button" data-v="hostelworld">Hostelworld</button>
+      </div>
+
+      <div class="group">
+        <div class="cell field"><div class="grow"><label for="fName">Name</label><input id="fName" maxlength="60" placeholder="z. B. Konzertkarten"></div></div>
+      </div>
+      <p class="sec-foot" style="margin-bottom:22px">So erscheint die Aufgabe hier und in den Push-Nachrichten.</p>
+
+      <div data-type="website">
+        <div class="group">
+          <div class="cell field"><div class="grow"><label for="fUrl">Adresse der Seite</label><input id="fUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://…"></div></div>
+          <div class="cell field"><div class="grow"><label for="fSelector">Nur diesen Bereich (optional)</label><input id="fSelector" autocomplete="off" spellcheck="false" placeholder="ganze Seite"></div></div>
+        </div>
+        <p class="sec-foot">Bereich als CSS-Selektor, z. B. <code>#preis</code> oder <code>.ticket-status</code>. Verhindert Fehlalarme durch Werbung oder Uhrzeiten.</p>
+      </div>
+
+      <div data-type="hostelworld">
+        <div class="group">
+          <div class="cell field"><div class="grow"><label for="fHwUrl">Hostelworld-Link</label><input id="fHwUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://www.hostelworld.com/…"></div></div>
+          <div class="cell field"><div class="grow"><label for="fPlace">Ort</label><input id="fPlace" autocomplete="off" placeholder="z. B. El Chaltén, Argentinien"></div></div>
+          <div class="divided"><div id="editorMap" class="mini-map"></div><div class="place-hint" id="placeHint">Ort eingeben, die Karte zeigt ihn an.</div></div>
+        </div>
+        <p class="sec-foot">Daten und Gäste ergänzt die Seite automatisch im Link. Den Ort schlägt sie aus dem Link vor.</p>
+        <div class="group">
+          <label class="cell"><span class="grow">Anreise</span><input id="fIn" type="date" style="width:auto;text-align:right;color:var(--blue)"></label>
+          <label class="cell"><span class="grow">Abreise</span><input id="fOut" type="date" style="width:auto;text-align:right;color:var(--blue)"></label>
+          <label class="cell"><span class="grow">Gäste</span><input id="fGuests" type="number" min="1" max="12" value="1" inputmode="numeric" style="width:60px;text-align:right;color:var(--blue)"></label>
+          <label class="cell select-row"><span class="grow">Erinnern, solange frei</span>
+            <select id="fRemind">
+              <option value="30">alle 30 Min.</option>
+              <option value="60" selected>stündlich</option>
+              <option value="120">alle 2 Std.</option>
+              <option value="0">nie</option>
+            </select><span class="chev">›</span>
+          </label>
+        </div>
+        <p class="sec-foot"></p>
+      </div>
+
+      <div class="group">
+        <label class="cell"><span class="grow">An mein Basisthema melden</span><input id="fBaseTopic" type="checkbox" class="switch"></label>
+      </div>
+      <p class="sec-foot" id="editorNote"></p>
+    </form>
   </div>
-</main>
-<div id="toast" role="status"></div>
+</div>
 
 <script>
 (() => {
@@ -294,24 +424,23 @@
   const WF_PATH = ".github/workflows/" + WF;
   const API = "https://api.github.com";
   const NTFY = "https://ntfy.sh";
+  const GEO = "https://nominatim.openstreetmap.org/search";
   const REPO_URL = `https://github.com/${OWNER}/${REPO}`;
-  const KEY_STORE = "wc-key";
-  const TOKEN_STORE = "wc-token";
-  const NTFY_STORE = "wc-ntfy";
+  const KEY_STORE = "wc-key", TOKEN_STORE = "wc-token", NTFY_STORE = "wc-ntfy", GEO_STORE = "wc-geo:";
   const ITERATIONS = 600000;
 
+  const ICONS = {
+    logo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/><circle cx="18.5" cy="5.5" r="2.5" fill="currentColor" stroke="none"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
+    bed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19V6M3 15h18v4M21 15v-3a3 3 0 0 0-3-3h-7v6"/><circle cx="7" cy="11" r="2"/></svg>',
+    globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+  };
+
   const $ = (id) => document.getElementById(id);
-  let vault = null;
-  let aesKey = null;
-  let token = null;
-  let ntfyBase = "";
-  let config = { tasks: [] };
-  let state = { tasks: {}, events: [] };
-  let stateExists = false;
-  let wfInfo = null;
-  let intervalMin = null;
-  let lastRuns = [];
-  let editingId = null;
+  let vault = null, aesKey = null, token = null, ntfyBase = "";
+  let config = { tasks: [] }, state = { tasks: {}, events: [] }, stateExists = false;
+  let wfInfo = null, intervalMin = null, lastRuns = [], editingId = null;
+  let map = null, mapLayer = null, editorMap = null, editorMarker = null, editorGeo = null, placeTimer = null;
 
   // --- Hilfen ---------------------------------------------------------------
   const store = {
@@ -319,7 +448,7 @@
     set(k, v, persist = true) { try { (persist ? localStorage : sessionStorage).setItem(k, v); } catch {} },
     del(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch {} },
   };
-  const toast = (msg, ms = 3500) => {
+  const toast = (msg, ms = 3200) => {
     const t = $("toast"); t.textContent = msg; t.classList.add("show");
     clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms);
   };
@@ -328,6 +457,7 @@
     for (const [k, v] of Object.entries(props)) {
       if (k === "class") n.className = v;
       else if (k === "on") for (const [ev, fn] of Object.entries(v)) n.addEventListener(ev, fn);
+      else if (k === "icon") n.innerHTML = ICONS[v] || "";
       else if (k in n) n[k] = v; else n.setAttribute(k, v);
     }
     kids.flat().forEach((c) => c != null && n.append(c.nodeType ? c : document.createTextNode(String(c))));
@@ -335,7 +465,14 @@
   };
   const show = (view) => ["bootView", "loginView", "setupView", "appView"].forEach((v) => { $(v).hidden = v !== view; });
   const fmtDateTime = (d) => new Date(d).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  const fmtDate = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const fmtDate = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("de-DE", { day: "numeric", month: "short", year: "numeric" });
+  const fmtRange = (a, b) => {
+    const x = new Date(a + "T12:00:00"), y = new Date(b + "T12:00:00");
+    const mon = (d) => d.toLocaleDateString("de-DE", { month: "short" });
+    if (x.getFullYear() !== y.getFullYear()) return `${fmtDate(a)} – ${fmtDate(b)}`;
+    if (x.getMonth() === y.getMonth()) return `${x.getDate()}.–${y.getDate()}. ${mon(y)} ${y.getFullYear()}`;
+    return `${x.getDate()}. ${mon(x)} – ${y.getDate()}. ${mon(y)} ${y.getFullYear()}`;
+  };
   const ago = (d) => {
     const min = Math.round((Date.now() - new Date(d).getTime()) / 60000);
     if (min < 1) return "gerade eben";
@@ -344,14 +481,15 @@
     if (h < 48) return `vor ${h} Std.`;
     return `vor ${Math.round(h / 24)} Tagen`;
   };
-  const shortUrl = (u) => { try { const x = new URL(u); return x.hostname.replace(/^www\./, "") + (x.pathname.length > 1 ? x.pathname : ""); } catch { return u; } };
+  const shortUrl = (u) => { try { const x = new URL(u); return x.hostname.replace(/^www\./, "") + (x.pathname.length > 1 ? x.pathname : ""); } catch { return u || ""; } };
   const rand = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  document.querySelectorAll("[data-icon]").forEach((n) => { n.innerHTML = ICONS[n.dataset.icon] || ""; });
 
   // --- Base64 und Verschlüsselung --------------------------------------------
   const enc = new TextEncoder(), dec = new TextDecoder();
   const toB64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
   const fromB64 = (s) => Uint8Array.from(atob(s.replace(/\s/g, "")), (c) => c.charCodeAt(0));
-
   async function deriveRaw(password, saltB64, iterations) {
     const base = await crypto.subtle.importKey("raw", enc.encode(password.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
     const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: fromB64(saltB64), iterations }, base, 256);
@@ -422,22 +560,47 @@
   const minutesToCron = (m) => (m >= 60 ? "0 * * * *" : `*/${m} * * * *`);
   const intervalLabel = (m) => (m ? (m >= 60 ? "stündlich" : `alle ${m} Minuten`) : "unbekannt");
   const expired = (t) => t.type === "hostelworld" && t.check_in && new Date(t.check_in + "T00:00:00") <= new Date();
+  // Ort aus Hostelworld-Link: …/hosteldetails.php/<Name>/<Ort>/<Nummer>
+  const cityFromUrl = (u) => {
+    const m = String(u || "").split(/[?#]/)[0].match(/hosteldetails\.php\/[^/]+\/([^/]+)\/\d+/i);
+    return m ? decodeURIComponent(m[1]).replace(/-/g, " ") : "";
+  };
+  const placeOf = (t) => t.place || cityFromUrl(t.hostel_url);
+
+  // --- Geocoding (OpenStreetMap Nominatim, Ergebnisse im Browser zwischengespeichert)
+  let geoQueue = Promise.resolve();
+  function geocode(q) {
+    q = String(q || "").trim();
+    if (!q) return Promise.resolve(null);
+    const cached = store.get(GEO_STORE + q.toLowerCase());
+    if (cached) { try { return Promise.resolve(JSON.parse(cached)); } catch {} }
+    const job = geoQueue.then(async () => {
+      try {
+        const res = await fetch(`${GEO}?format=jsonv2&limit=1&accept-language=de&q=${encodeURIComponent(q)}`);
+        const list = res.ok ? await res.json() : [];
+        const hit = list[0] ? { lat: +list[0].lat, lon: +list[0].lon, label: list[0].display_name } : null;
+        if (hit) store.set(GEO_STORE + q.toLowerCase(), JSON.stringify(hit), true);
+        return hit;
+      } catch { return null; }
+      finally { await new Promise((r) => setTimeout(r, 1100)); }  // Nominatim: höchstens 1 Anfrage pro Sekunde
+    });
+    geoQueue = job.catch(() => null);
+    return job;
+  }
+  const coordsOf = (t) => (Number.isFinite(t.lat) && Number.isFinite(t.lon) ? { lat: t.lat, lon: t.lon } : null);
 
   // --- Start: Einrichtung oder Anmeldung -------------------------------------
   async function boot() {
     document.querySelectorAll(".keyHelp").forEach((ol) => {
-      ol.innerHTML = "";
-      [
+      ol.replaceChildren(
         el("li", {}, el("a", { href: "https://github.com/settings/personal-access-tokens/new", target: "_blank", rel: "noopener", textContent: "Neuen Fine-grained token anlegen" })),
-        el("li", {}, "Name z. B. ", el("code", { textContent: REPO }), ", Ablauf z. B. 30 Tage"),
-        el("li", {}, "Repository access: ", el("b", { textContent: "Only select repositories" }), " → ", el("code", { textContent: REPO })),
-        el("li", {}, "Permissions → Repository: ", el("b", { textContent: "Contents" }), ", ", el("b", { textContent: "Actions" }), " und ", el("b", { textContent: "Workflows" }), " je auf ", el("b", { textContent: "Read and write" })),
-        el("li", {}, "Generate token, kopieren und hier einfügen. Bitte nirgends sonst weitergeben."),
-      ].forEach((li) => ol.append(li));
+        el("li", {}, "Repository access: nur ", el("b", { textContent: REPO })),
+        el("li", {}, "Berechtigungen ", el("b", { textContent: "Contents" }), ", ", el("b", { textContent: "Actions" }), " und ", el("b", { textContent: "Workflows" }), " auf „Read and write“"),
+        el("li", {}, "Erzeugen, kopieren und hier einfügen. Nirgends sonst weitergeben."),
+      );
     });
     ntfyBase = store.get(NTFY_STORE) || "";
-    const savedToken = store.get(TOKEN_STORE);
-    if (savedToken) token = savedToken;
+    token = store.get(TOKEN_STORE) || null;
     try {
       const v = await getFileOrNull("vault.json");
       vault = v ? JSON.parse(v.text) : null;
@@ -461,18 +624,19 @@
 
   $("loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    $("loginBtn").disabled = true; $("loginMsg").textContent = "Prüfe …";
+    $("loginBtn").disabled = true; $("loginMsg").textContent = "";
+    $("loginBtn").textContent = "Prüfe …";
     try {
       const raw = await deriveRaw($("fLoginPw").value, vault.salt, vault.iterations);
       const k = await importAes(raw);
       try { await openBox(k, vault.check); } catch { throw new Error("Falsches Passwort."); }
       aesKey = k;
       store.set(KEY_STORE, toB64(raw), $("fStay").checked);
-      $("fLoginPw").value = ""; $("loginMsg").textContent = "";
+      $("fLoginPw").value = "";
       enterApp();
     } catch (err) {
       $("loginMsg").textContent = err.message;
-    } finally { $("loginBtn").disabled = false; }
+    } finally { $("loginBtn").disabled = false; $("loginBtn").textContent = "Anmelden"; }
   });
 
   $("setupForm").addEventListener("submit", async (e) => {
@@ -481,12 +645,12 @@
     const pw = $("fSetupPw").value, pw2 = $("fSetupPw2").value, t = $("fSetupToken").value.trim();
     if (pw.length < 12) return (msg.textContent = "Das Passwort braucht mindestens 12 Zeichen.");
     if (pw !== pw2) return (msg.textContent = "Die beiden Passwörter stimmen nicht überein.");
-    $("setupBtn").disabled = true; msg.textContent = "Richte ein …";
+    $("setupBtn").disabled = true; msg.textContent = "";
     try {
       token = t;
       const repo = await gh(`/repos/${OWNER}/${REPO}`);
       if (repo.permissions && !repo.permissions.push) throw new Error("Der Schlüssel hat keine Schreibrechte für dieses Repo.");
-      if (await getFileOrNull("vault.json")) throw new Error("Hier ist schon eine Verschlüsselung eingerichtet. Bitte Seite neu laden und anmelden.");
+      if (await getFileOrNull("vault.json")) throw new Error("Hier ist schon eine Verschlüsselung eingerichtet. Bitte neu laden und anmelden.");
       const salt = toB64(crypto.getRandomValues(new Uint8Array(16)));
       const raw = await deriveRaw(pw, salt, ITERATIONS);
       const k = await importAes(raw);
@@ -501,7 +665,7 @@
       enterApp();
     } catch (err) {
       token = store.get(TOKEN_STORE);
-      msg.textContent = "Fehler: " + err.message;
+      msg.textContent = err.message;
     } finally { $("setupBtn").disabled = false; }
   });
 
@@ -511,18 +675,20 @@
     if (token) applyToken(token, false, true);
     renderAccess();
     load();
-    if (!enterApp._timer) enterApp._timer = setInterval(() => { if (!document.hidden && $("editor").hidden && aesKey) load(); }, 3 * 60000);
+    if (!enterApp._timer) enterApp._timer = setInterval(() => { if (!document.hidden && $("sheet").hidden && aesKey) load(); }, 3 * 60000);
   }
 
   $("logout").addEventListener("click", () => {
     store.del(KEY_STORE); aesKey = null; config = { tasks: [] }; state = { tasks: {}, events: [] };
     $("tasks").replaceChildren(); $("history").replaceChildren();
-    show("loginView"); toast("Abgemeldet.");
+    show("loginView"); toast("Abgemeldet");
   });
+
+  addEventListener("scroll", () => { $("navbar").classList.toggle("scrolled", scrollY > 30); }, { passive: true });
 
   // --- Laden ----------------------------------------------------------------
   async function load() {
-    $("reload").disabled = true;
+    $("reload").classList.add("spin");
     const results = await Promise.allSettled([
       getFile("config.enc"),
       getFileOrNull("state.enc"),
@@ -530,7 +696,7 @@
       gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WF}`),
       gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WF}/runs?per_page=10`),
     ]);
-    $("reload").disabled = false;
+    $("reload").classList.remove("spin");
     const [cfgR, stateR, wfFileR, wfR, runsR] = results;
     const firstErr = results.find((r) => r.status === "rejected");
     try {
@@ -552,13 +718,12 @@
     }
     wfInfo = wfR.status === "fulfilled" ? wfR.value : null;
     lastRuns = runsR.status === "fulfilled" ? runsR.value.workflow_runs || [] : [];
-
     $("secretNote").hidden = !(config.tasks.length && !stateExists);
 
-    renderLead(); renderTasks(); renderSchedule(); renderRuns(); renderHistory(); renderAccess();
+    renderLead(); renderTasks(); renderMap(); renderSchedule(); renderRuns(); renderHistory(); renderAccess();
     $("footer").replaceChildren(
-      "Stand: " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " · ",
-      el("a", { href: REPO_URL, target: "_blank", rel: "noopener", textContent: `${OWNER}/${REPO} auf GitHub` }),
+      "Stand " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " · ",
+      el("a", { href: REPO_URL, target: "_blank", rel: "noopener", textContent: `${OWNER}/${REPO}` }),
     );
     if (firstErr) toast("Teilweise nicht geladen: " + firstErr.reason.message, 6000);
   }
@@ -568,108 +733,185 @@
     const active = config.tasks.filter((t) => t.active !== false && !expired(t)).length;
     const running = lastRuns.find((r) => r.status !== "completed");
     const done = lastRuns.find((r) => r.status === "completed");
-    let txt = paused ? "Alles pausiert." : `${active} von ${config.tasks.length} Aufgaben aktiv, ${intervalLabel(intervalMin)}.`;
-    if (running) txt += " Prüfung läuft gerade …";
-    else if (done) txt += ` Letzte Prüfung ${ago(done.updated_at)}.`;
+    let txt = paused ? "Alles pausiert." : `${active} von ${config.tasks.length} ${config.tasks.length === 1 ? "Aufgabe" : "Aufgaben"} aktiv · ${intervalLabel(intervalMin)}`;
+    if (running) txt += " · prüft gerade …";
+    else if (done) txt += ` · zuletzt ${ago(done.updated_at)}`;
     $("lead").textContent = txt;
   }
 
-  function statusBox(t, st) {
+  // [Art, Kurzlabel, Überschrift, Detail]
+  function statusOf(t, st) {
     const paused = (wfInfo && wfInfo.state !== "active") || t.active === false;
-    if (expired(t)) return ["off", "Beendet", "Anreisetag erreicht"];
-    if (paused) return ["off", "Pausiert", t.active === false ? "Diese Aufgabe ist pausiert." : "Die ganze Überwachung ist pausiert."];
-    if (!st) return ["wait", "Wartet auf erste Prüfung", "Startet mit dem nächsten Lauf."];
-    if ((st.fail_count || 0) > 0) return ["warn", `Prüfung gestört (${st.fail_count}× in Folge)`, st.error_detail || ""];
+    if (expired(t)) return ["off", "Beendet", "Beendet", "Anreisetag erreicht"];
+    if (paused) return ["off", "Pausiert", "Pausiert", t.active === false ? "Diese Aufgabe ist pausiert." : "Die ganze Überwachung ist pausiert."];
+    if (!st) return ["wait", "Wartet", "Wartet auf die erste Prüfung", "Startet mit dem nächsten Lauf."];
+    if ((st.fail_count || 0) > 0) return ["warn", "Gestört", `Prüfung gestört (${st.fail_count}× in Folge)`, st.error_detail || ""];
     if (t.type === "hostelworld") {
-      if (st.status === "available") return ["ok", "Bett frei – jetzt buchen!", st.detail || ""];
-      if (st.status === "sold_out") return ["info", "Ausgebucht – wird überwacht", st.since ? `Seit ${fmtDateTime(st.since)}` : ""];
+      if (st.status === "available") return ["ok", "Frei", "Bett frei – jetzt buchen!", st.detail || ""];
+      if (st.status === "sold_out") return ["info", "Ausgebucht", "Ausgebucht – wird überwacht", st.since ? `Seit ${fmtDateTime(st.since)}` : ""];
     } else if (st.hash) {
-      if (st.last_change) return ["ok", `Geändert ${ago(st.last_change)}`, `${fmtDateTime(st.last_change)} · ${st.detail || ""}`];
-      return ["info", "Unverändert – wird überwacht", st.since ? `Ausgangsstand vom ${fmtDateTime(st.since)}` : ""];
+      if (st.last_change) return ["ok", "Geändert", `Geändert ${ago(st.last_change)}`, `${fmtDateTime(st.last_change)} · ${st.detail || ""}`];
+      return ["info", "Aktiv", "Unverändert – wird überwacht", st.since ? `Ausgangsstand vom ${fmtDateTime(st.since)}` : ""];
     }
-    return ["wait", "Wartet auf erste Prüfung", ""];
+    return ["wait", "Wartet", "Wartet auf die erste Prüfung", ""];
   }
 
   function renderTasks() {
     const wrap = $("tasks"); wrap.replaceChildren();
     if (!config.tasks.length) {
-      wrap.append(el("div", { class: "card muted" }, "Noch keine Aufgaben. Leg mit „+ Neue Aufgabe“ los."));
+      wrap.append(el("div", { class: "group" }, el("div", { class: "cell empty" }, "Noch keine Aufgaben. Tippe oben auf „Neue Aufgabe“.")));
       return;
     }
     config.tasks.forEach((t) => {
       const st = (state.tasks || {})[t.id];
-      const [kind, big, small] = statusBox(t, st);
+      const [kind, pill, big, small] = statusOf(t, st);
       const url = taskUrl(t);
       const topic = topicFor(t);
+      const isHostel = t.type === "hostelworld";
       const needs = (b) => { b.dataset.needsToken = ""; return b; };
-      wrap.append(el("section", { class: "card task" },
-        el("div", { class: "head" },
-          el("div", { class: "title" }, el("span", { class: "name", textContent: t.name || t.id }), el("span", { class: "tag", textContent: t.type === "hostelworld" ? "Hostelworld" : "Website" })),
-          el("div", { class: "status " + kind }, el("div", { class: "big", textContent: big }), small ? el("div", { class: "small", textContent: small }) : null),
-          el("div", { class: "meta" },
-            el("div", {}, el("a", { href: url, target: "_blank", rel: "noopener", textContent: shortUrl(url) })),
-            t.type === "hostelworld"
-              ? el("div", {}, `${fmtDate(t.check_in)} – ${fmtDate(t.check_out)}, ${t.guests || 1} ${(t.guests || 1) == 1 ? "Person" : "Personen"}`)
-              : el("div", {}, t.selector ? ["Bereich: ", el("code", { textContent: t.selector })] : "Ganze Seite"),
-            el("div", { class: "topic" }, "ntfy-Thema: ",
-              topic
-                ? [el("code", { textContent: topic }), el("button", { class: "btn", type: "button", textContent: "Kopieren", style: "min-height:30px;padding:3px 8px", on: { click: () => copy(topic) } })]
-                : el("span", { textContent: "unten bei „Zugang“ das Basisthema eintragen, dann steht es hier" })),
-          ),
+      const sub = isHostel ? ["Hostelworld", placeOf(t)].filter(Boolean).join(" · ") : "Website";
+      wrap.append(el("section", { class: "group task" },
+        el("div", { class: "task-head" },
+          el("div", { class: "tile " + (isHostel ? "hostel" : "web"), icon: isHostel ? "bed" : "globe" }),
+          el("div", { class: "grow" }, el("div", { class: "task-name", textContent: t.name || t.id }), el("div", { class: "task-sub", textContent: sub })),
+          el("span", { class: "pill " + kind, textContent: pill }),
         ),
-        el("div", { class: "actions" },
-          el("button", { class: "btn", type: "button", textContent: "In ntfy testen", disabled: !topic, title: "Öffnet das Thema in ntfy, dort eine Testnachricht senden", on: { click: () => ntfyTest(t) } }),
-          needs(el("button", { class: "btn", type: "button", textContent: "Testlauf über GitHub", on: { click: (e) => guarded(e.currentTarget, async () => { await dispatch(t.id, true); toast(`Testlauf für „${t.name}“ gestartet. Push in ca. 1–2 Minuten.`); setTimeout(load, 8000); }) } })),
-          needs(el("button", { class: "btn", type: "button", textContent: "Bearbeiten", on: { click: () => openEditor(t) } })),
-          needs(el("button", { class: "btn", type: "button", textContent: t.active === false ? "Aktivieren" : "Pausieren", on: { click: (e) => guarded(e.currentTarget, () => toggleTask(t)) } })),
-          needs(el("button", { class: "btn danger", type: "button", textContent: "Löschen", on: { click: (e) => guarded(e.currentTarget, () => deleteTask(t)) } })),
+        el("div", { class: "task-status " + kind }, el("b", { textContent: big }), small ? el("div", { class: "small", textContent: small }) : null),
+        el("div", { class: "cell kv" }, el("span", { class: "k", textContent: "Seite" }), el("a", { class: "v ellip", href: url, target: "_blank", rel: "noopener", textContent: shortUrl(url) })),
+        isHostel
+          ? el("div", { class: "cell kv" }, el("span", { class: "k", textContent: "Zeitraum" }), el("span", { class: "v", textContent: `${fmtRange(t.check_in, t.check_out)} · ${t.guests || 1} ${(t.guests || 1) == 1 ? "Gast" : "Gäste"}` }))
+          : el("div", { class: "cell kv" }, el("span", { class: "k", textContent: "Bereich" }), el("span", { class: "v ellip" + (t.selector ? " mono" : ""), textContent: t.selector || "ganze Seite" })),
+        el("div", { class: "cell kv" }, el("span", { class: "k", textContent: "ntfy" }),
+          topic ? el("span", { class: "v mono ellip", textContent: topic }) : el("span", { class: "v", style: "color:var(--label2)", textContent: "Basisthema bei „Zugang“ eintragen" }),
+          topic ? el("button", { class: "mini", type: "button", textContent: "Kopieren", on: { click: () => copy(topic) } }) : null),
+        el("div", { class: "task-actions" },
+          needs(el("button", { class: "chip", type: "button", textContent: "Testlauf", on: { click: (e) => guarded(e.currentTarget, async () => { await dispatch(t.id, true); toast(`Testlauf gestartet · Push in 1–2 Min.`); setTimeout(load, 8000); }) } })),
+          el("button", { class: "chip", type: "button", textContent: "In ntfy testen", disabled: !topic, on: { click: () => ntfyTest(t) } }),
+          needs(el("button", { class: "chip", type: "button", textContent: "Bearbeiten", on: { click: () => openEditor(t) } })),
+          needs(el("button", { class: "chip", type: "button", textContent: t.active === false ? "Aktivieren" : "Pausieren", on: { click: (e) => guarded(e.currentTarget, () => toggleTask(t)) } })),
+          needs(el("button", { class: "chip red", type: "button", textContent: "Löschen", on: { click: (e) => guarded(e.currentTarget, () => deleteTask(t)) } })),
         ),
       ));
     });
   }
 
+  // --- Weltkarte ------------------------------------------------------------
+  const darkMode = () => matchMedia("(prefers-color-scheme: dark)").matches;
+  function tiles() {
+    return L.tileLayer(`https://{s}.basemaps.cartocdn.com/${darkMode() ? "dark_all" : "rastertiles/voyager"}/{z}/{x}/{y}{r}.png`, {
+      subdomains: "abcd", maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    });
+  }
+  const pinIcon = (kind) => L.divIcon({ className: "", html: `<span class="pin ${kind}"></span>`, iconSize: [18, 18], iconAnchor: [9, 9], popupAnchor: [0, -10] });
+
+  async function renderMap() {
+    const hostels = config.tasks.filter((t) => t.type === "hostelworld");
+    $("mapSection").hidden = !hostels.length;
+    if (!hostels.length) return;
+    if (!window.L) { $("map").innerHTML = '<div class="map-empty">Karte konnte nicht geladen werden.</div>'; return; }
+    if (!map) {
+      map = L.map("map", { zoomControl: false, worldCopyJump: true, attributionControl: true, scrollWheelZoom: false }).setView([15, 0], 1);
+      tiles().addTo(map);
+      L.control.zoom({ position: "bottomright" }).addTo(map);
+      mapLayer = L.layerGroup().addTo(map);
+    }
+    setTimeout(() => map.invalidateSize(), 50);
+    const points = [];
+    for (const t of hostels) {
+      let c = coordsOf(t);
+      if (!c) c = await geocode(placeOf(t));
+      if (!c) continue;
+      const [kind, pill] = statusOf(t, (state.tasks || {})[t.id]);
+      points.push({ t, c, kind, pill });
+    }
+    mapLayer.clearLayers();
+    points.forEach(({ t, c, kind, pill }) => {
+      L.marker([c.lat, c.lon], { icon: pinIcon(kind), title: t.name })
+        .bindPopup(`<b>${escapeHtml(t.name)}</b><br>${escapeHtml(placeOf(t))}<br>${escapeHtml(fmtRange(t.check_in, t.check_out))}<br><span style="color:var(--label2)">${escapeHtml(pill)}</span>`)
+        .addTo(mapLayer);
+    });
+    if (points.length === 1) map.setView([points[0].c.lat, points[0].c.lon], 3);
+    else if (points.length > 1) map.fitBounds(points.map((p) => [p.c.lat, p.c.lon]), { padding: [40, 40], maxZoom: 5 });
+  }
+
+  function setEditorPin(c, label) {
+    editorGeo = c ? { lat: c.lat, lon: c.lon } : null;
+    $("placeHint").textContent = c ? (label || "Gefunden") : "Ort nicht gefunden. Versuch es mit Ort und Land.";
+    if (!window.L || !editorMap) return;
+    if (editorMarker) { editorMarker.remove(); editorMarker = null; }
+    if (c) {
+      editorMarker = L.marker([c.lat, c.lon], { icon: pinIcon("info") }).addTo(editorMap);
+      editorMap.setView([c.lat, c.lon], 5);
+    } else editorMap.setView([15, 0], 1);
+  }
+  function initEditorMap() {
+    if (!window.L) { $("editorMap").innerHTML = '<div class="map-empty">Karte nicht verfügbar</div>'; return; }
+    if (!editorMap) {
+      editorMap = L.map("editorMap", { zoomControl: false, attributionControl: true, dragging: true, scrollWheelZoom: false }).setView([15, 0], 1);
+      tiles().addTo(editorMap);
+    }
+    setTimeout(() => editorMap.invalidateSize(), 60);
+  }
+  async function lookupPlace() {
+    const q = $("fPlace").value.trim();
+    if (!q) { setEditorPin(null); $("placeHint").textContent = "Ort eingeben, die Karte zeigt ihn an."; return; }
+    $("placeHint").textContent = "Suche …";
+    const hit = await geocode(q);
+    if ($("fPlace").value.trim() !== q) return;
+    setEditorPin(hit, hit && hit.label);
+  }
+  $("fPlace").addEventListener("input", () => { editorGeo = null; clearTimeout(placeTimer); placeTimer = setTimeout(lookupPlace, 700); });
+  $("fHwUrl").addEventListener("change", () => {
+    const city = cityFromUrl($("fHwUrl").value);
+    if (city && !$("fPlace").value.trim()) { $("fPlace").value = city; lookupPlace(); }
+  });
+
+  // --- Weitere Bereiche -----------------------------------------------------
   function renderSchedule() {
     if (intervalMin) $("fInterval").value = String(intervalMin);
     $("pauseAll").textContent = wfInfo && wfInfo.state !== "active" ? "Alles fortsetzen" : "Alles pausieren";
+    $("pauseAll").classList.toggle("destructive", !(wfInfo && wfInfo.state !== "active"));
   }
-
   function renderRuns() {
-    const ul = $("runs"); ul.replaceChildren();
-    if (!lastRuns.length) { ul.append(el("li", { class: "muted" }, "Noch keine Läufe.")); return; }
-    lastRuns.slice(0, 8).forEach((r) => {
-      let cls = "ok", text = "geprüft";
-      if (r.status !== "completed") { cls = "run"; text = "läuft"; }
-      else if (r.conclusion !== "success") { cls = "warn"; text = r.conclusion === "cancelled" ? "abgebrochen" : "Fehler (Secret VAULT_PASSWORD prüfen)"; }
-      ul.append(el("li", {},
-        el("span", {}, el("span", { class: "dot " + cls }), el("a", { href: r.html_url, target: "_blank", rel: "noopener", textContent: text + (r.event === "schedule" ? "" : " (manuell)") })),
-        el("span", { class: "when", textContent: fmtDateTime(r.created_at) })));
+    const box = $("runs"); box.replaceChildren();
+    if (!lastRuns.length) { box.append(el("div", { class: "cell empty" }, "Noch keine Läufe.")); return; }
+    lastRuns.slice(0, 6).forEach((r) => {
+      let cls = "ok", text = "Geprüft";
+      if (r.status !== "completed") { cls = "run"; text = "Läuft"; }
+      else if (r.conclusion !== "success") { cls = "warn"; text = r.conclusion === "cancelled" ? "Abgebrochen" : "Fehler – Secret VAULT_PASSWORD prüfen"; }
+      box.append(el("a", { class: "cell tap", href: r.html_url, target: "_blank", rel: "noopener", style: "color:inherit" },
+        el("span", { class: "dot " + cls }),
+        el("span", { class: "grow", textContent: text + (r.event === "schedule" ? "" : " · manuell") }),
+        el("span", { class: "when", textContent: fmtDateTime(r.created_at) }),
+        el("span", { class: "chev", textContent: "›" })));
     });
   }
-
   function renderHistory() {
-    const ul = $("history"); ul.replaceChildren();
+    const box = $("history"); box.replaceChildren();
     const items = (state.events || []).slice().reverse();
-    if (!items.length) { ul.append(el("li", { class: "muted" }, "Noch keine Ereignisse.")); return; }
-    items.slice(0, 12).forEach((i) => ul.append(el("li", {},
-      el("span", { textContent: `${i.name}: ${i.text}` }), el("span", { class: "when", textContent: fmtDateTime(i.t) }))));
+    if (!items.length) { box.append(el("div", { class: "cell empty" }, "Noch keine Ereignisse.")); return; }
+    items.slice(0, 10).forEach((i) => box.append(el("div", { class: "cell" },
+      el("span", { class: "grow" }, el("b", { textContent: i.name, style: "font-weight:600" }), el("div", { textContent: i.text, style: "color:var(--label2);font-size:14px;overflow-wrap:anywhere" })),
+      el("span", { class: "when", textContent: fmtDateTime(i.t) }))));
   }
-
   function renderAccess() {
     const can = !!token;
     document.querySelectorAll("[data-needs-token]").forEach((b) => { b.disabled = !can; });
     $("lockNote").hidden = can;
-    $("ntfyState").textContent = ntfyBase ? `Gespeichert: ${ntfyBase}` : "Noch nicht eingetragen.";
-    if (!can && !$("editor").hidden) closeEditor();
+    $("fNtfy").placeholder = ntfyBase || "nicht eingetragen";
+    $("tokenState").textContent = can ? "Schlüssel aktiv. Du kannst Aufgaben anlegen, ändern und Testläufe starten." : "Nur lesen. Zum Ändern den GitHub-Schlüssel eintragen.";
+    if (!can && !$("sheet").hidden) closeEditor();
   }
 
   // --- Aktionen -------------------------------------------------------------
   async function guarded(btn, fn) {
     const before = btn.disabled; btn.disabled = true;
-    try { await fn(); } catch (e) { toast("Fehler: " + e.message, 6000); }
+    try { await fn(); } catch (e) { toast(e.message, 6000); }
     finally { btn.disabled = before; }
   }
   async function copy(text) {
-    try { await navigator.clipboard.writeText(text); toast("Kopiert. In der ntfy-App auf + tippen und einfügen."); }
+    try { await navigator.clipboard.writeText(text); toast("Kopiert · in ntfy auf + tippen und einfügen"); }
     catch { prompt("Zum Kopieren:", text); }
   }
   // ntfy.sh nimmt keine Nachrichten von fremden Webseiten an. Deshalb öffnet der
@@ -678,35 +920,40 @@
     const topic = topicFor(t);
     if (!topic) return toast("Bitte zuerst bei „Zugang“ das Basisthema eintragen.");
     window.open(`${NTFY}/${encodeURIComponent(topic)}`, "_blank", "noopener");
-    toast("ntfy öffnet sich. Unten eine Nachricht eintippen und senden, sie sollte sofort auf dem iPhone erscheinen.", 7000);
+    toast("Unten in ntfy eine Nachricht senden · sie sollte sofort auf dem iPhone erscheinen", 6000);
   }
   async function toggleTask(t) {
     const on = t.active === false;
     await saveConfig((cfg) => { const x = cfg.tasks.find((y) => y.id === t.id); if (x) x.active = on; });
-    toast(on ? `„${t.name}“ ist wieder aktiv.` : `„${t.name}“ ist pausiert.`);
-    renderTasks(); renderLead(); renderAccess();
+    toast(on ? `„${t.name}“ ist wieder aktiv` : `„${t.name}“ ist pausiert`);
+    renderTasks(); renderMap(); renderLead(); renderAccess();
   }
   async function deleteTask(t) {
-    if (!confirm(`Aufgabe „${t.name}“ wirklich löschen? Der bisherige Stand dieser Aufgabe geht dabei verloren.`)) return;
+    if (!confirm(`Aufgabe „${t.name}“ löschen? Der bisherige Stand dieser Aufgabe geht dabei verloren.`)) return;
     await saveConfig((cfg) => { cfg.tasks = cfg.tasks.filter((y) => y.id !== t.id); });
-    toast(`„${t.name}“ gelöscht.`);
-    renderTasks(); renderLead(); renderAccess();
+    toast(`„${t.name}“ gelöscht`);
+    renderTasks(); renderMap(); renderLead(); renderAccess();
   }
 
-  // --- Editor ---------------------------------------------------------------
-  function showTypeFields() {
-    const type = $("fType").value;
+  // --- Editor (Sheet) -------------------------------------------------------
+  let editorType = "website";
+  function setType(type) {
+    editorType = type;
+    document.querySelectorAll("#typeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.v === type));
     document.querySelectorAll("[data-type]").forEach((n) => { n.hidden = n.dataset.type !== type; });
+    if (type === "hostelworld") initEditorMap();
   }
+  document.querySelectorAll("#typeSeg button").forEach((b) => b.addEventListener("click", () => setType(b.dataset.v)));
+
   function openEditor(t) {
     editingId = t ? t.id : null;
-    $("editorTitle").textContent = t ? `Bearbeiten: ${t.name}` : "Neue Aufgabe";
-    $("fType").value = t ? t.type || "website" : "website";
-    $("fType").disabled = !!t;
+    $("editorTitle").textContent = t ? "Bearbeiten" : "Neue Aufgabe";
+    $("typeSeg").classList.toggle("locked", !!t);
     $("fName").value = t ? t.name || "" : "";
     $("fUrl").value = t && t.type !== "hostelworld" ? t.url || "" : "";
     $("fSelector").value = t ? t.selector || "" : "";
     $("fHwUrl").value = t && t.type === "hostelworld" ? String(t.hostel_url || "").split(/[?#]/)[0] : "";
+    $("fPlace").value = t && t.type === "hostelworld" ? placeOf(t) : "";
     $("fIn").value = (t && t.check_in) || "";
     $("fOut").value = (t && t.check_out) || "";
     $("fGuests").value = (t && t.guests) || 1;
@@ -714,16 +961,28 @@
     $("fBaseTopic").checked = !!t && !t.topic_suffix;
     $("editorNote").textContent = t
       ? "Ändern sich Adresse, Bereich oder Daten, startet die Aufgabe mit einem neuen Ausgangsstand."
-      : "Ohne Haken bekommt die Aufgabe ein eigenes ntfy-Thema. Nach dem Speichern siehst du es in der Aufgabe und kannst es in der App abonnieren.";
-    showTypeFields();
-    $("editor").hidden = false;
-    $("editor").scrollIntoView({ behavior: "smooth", block: "start" });
-    $("fName").focus({ preventScroll: true });
+      : "Aus: Die Aufgabe bekommt ein eigenes ntfy-Thema, das du in der App abonnierst. An: Sie meldet an dein Basisthema.";
+    editorGeo = t ? coordsOf(t) : null;
+    $("placeHint").textContent = "Ort eingeben, die Karte zeigt ihn an.";
+    const sheet = $("sheet");
+    sheet.hidden = false;
+    requestAnimationFrame(() => sheet.classList.add("open"));
+    setType(t ? t.type || "website" : "website");
+    if (t && t.type === "hostelworld") {
+      setTimeout(() => { if (editorGeo) setEditorPin(editorGeo, placeOf(t)); else lookupPlace(); }, 120);
+    } else if (editorMarker) { editorMarker.remove(); editorMarker = null; }
+    setTimeout(() => $("fName").focus({ preventScroll: true }), 350);
   }
-  function closeEditor() { $("editor").hidden = true; editingId = null; }
+  function closeEditor() {
+    const sheet = $("sheet");
+    sheet.classList.remove("open");
+    setTimeout(() => { sheet.hidden = true; editingId = null; }, 320);
+  }
+  $("sheet").addEventListener("click", (e) => { if (e.target === $("sheet")) closeEditor(); });
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sheet").hidden) closeEditor(); });
 
-  function readForm() {
-    const type = $("fType").value;
+  async function readForm() {
+    const type = editorType;
     const name = $("fName").value.trim();
     if (!name) throw new Error("Bitte einen Namen angeben.");
     if (type === "website") {
@@ -737,57 +996,62 @@
     const check_in = $("fIn").value, check_out = $("fOut").value;
     const guests = parseInt($("fGuests").value, 10);
     const today = new Date().toISOString().slice(0, 10);
-    if (!/^https:\/\/([a-z0-9-]+\.)*hostelworld\.com\/.*\/\d{3,}$/i.test(hostel_url)) throw new Error("Bitte einen Hostelworld-Link zu einer Unterkunft einfügen (endet mit der Hostel-Nummer).");
-    if (!check_in || !check_out || check_out <= check_in) throw new Error("Abreise muss nach der Anreise liegen.");
+    if (!/^https:\/\/([a-z0-9-]+\.)*hostelworld\.com\/.*\/\d{3,}(\/|$)/i.test(hostel_url)) throw new Error("Bitte einen Hostelworld-Link zu einer Unterkunft einfügen.");
+    if (!check_in || !check_out || check_out <= check_in) throw new Error("Die Abreise muss nach der Anreise liegen.");
     if (check_in <= today) throw new Error("Die Anreise muss in der Zukunft liegen.");
     if (!(guests >= 1 && guests <= 12)) throw new Error("Gäste: 1 bis 12.");
-    return { type, name, hostel_url, check_in, check_out, guests, remind_minutes: parseInt($("fRemind").value, 10) };
+    const place = $("fPlace").value.trim() || cityFromUrl(hostel_url);
+    let geo = editorGeo;
+    if (!geo && place) geo = await geocode(place);
+    const out = { type, name, hostel_url, check_in, check_out, guests, remind_minutes: parseInt($("fRemind").value, 10), place };
+    if (geo) { out.lat = +geo.lat.toFixed(5); out.lon = +geo.lon.toFixed(5); }
+    return out;
   }
 
-  $("fType").addEventListener("change", showTypeFields);
   $("newTask").addEventListener("click", () => openEditor(null));
   $("cancelTask").addEventListener("click", closeEditor);
   $("taskForm").addEventListener("submit", (e) => {
     e.preventDefault();
     guarded($("saveTask"), async () => {
-      const data = readForm();
+      const data = await readForm();
       const useBase = $("fBaseTopic").checked;
       if (editingId) {
         await saveConfig((cfg) => {
           const x = cfg.tasks.find((y) => y.id === editingId);
           if (!x) throw new Error("Aufgabe nicht mehr vorhanden.");
+          if (data.type === "hostelworld" && !("lat" in data)) { delete x.lat; delete x.lon; }
           Object.assign(x, data);
           x.topic_suffix = useBase ? "" : (x.topic_suffix || x.id);
         });
-        toast("Gespeichert. Gilt ab dem nächsten Lauf.");
+        toast("Gesichert · gilt ab dem nächsten Lauf");
       } else {
         const id = "t" + rand(7);
         const task = { id, active: true, topic_suffix: useBase ? "" : id, ...data };
         await saveConfig((cfg) => { cfg.tasks.push(task); });
         const topic = topicFor(task);
-        toast(topic ? `Angelegt. In ntfy abonnieren: ${topic}` : "Angelegt. Trag bei „Zugang“ das Basisthema ein, dann siehst du das ntfy-Thema.", 8000);
+        toast(topic ? `Angelegt · in ntfy abonnieren: ${topic}` : "Angelegt", 7000);
       }
-      closeEditor(); renderTasks(); renderLead(); renderAccess();
+      closeEditor(); renderTasks(); renderMap(); renderLead(); renderAccess();
       if (!stateExists) $("secretNote").hidden = false;
     });
   });
 
-  $("saveInterval").addEventListener("click", (e) => guarded(e.currentTarget, async () => {
+  $("fInterval").addEventListener("change", (e) => guarded(e.currentTarget, async () => {
     const want = parseInt($("fInterval").value, 10);
     const wf = await getFile(WF_PATH);
     const m = wf.text.match(/cron:\s*"([^"]+)"/);
     if (!m) throw new Error("Zeitplan in der Workflow-Datei nicht gefunden.");
-    if (cronToMinutes(m[1]) === want) return toast("Keine Änderung.");
+    if (cronToMinutes(m[1]) === want) return;
     await putFile(WF_PATH, wf.text.replace(/cron:\s*"[^"]+"/, `cron: "${minutesToCron(want)}"`), wf.sha, "Takt geändert");
-    intervalMin = want; renderLead(); toast(`Takt gespeichert: ${intervalLabel(want)}.`);
+    intervalMin = want; renderLead(); toast(`Takt gesichert · ${intervalLabel(want)}`);
   }));
   $("runAll").addEventListener("click", (e) => guarded(e.currentTarget, async () => {
-    await dispatch("", false); toast("Prüfung aller Aufgaben gestartet. Ergebnis in ca. 2 Minuten."); setTimeout(load, 8000);
+    await dispatch("", false); toast("Prüfung gestartet · Ergebnis in ca. 2 Min."); setTimeout(load, 8000);
   }));
   $("pauseAll").addEventListener("click", (e) => guarded(e.currentTarget, async () => {
     const paused = wfInfo && wfInfo.state !== "active";
     await gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WF}/${paused ? "enable" : "disable"}`, { method: "PUT" });
-    toast(paused ? "Überwachung läuft wieder." : "Alles pausiert."); await load();
+    toast(paused ? "Überwachung läuft wieder" : "Alles pausiert"); await load();
   }));
 
   // --- Zugang ---------------------------------------------------------------
@@ -797,40 +1061,39 @@
       const repo = await gh(`/repos/${OWNER}/${REPO}`);
       if (repo.permissions && !repo.permissions.push) throw new Error("Schlüssel hat keine Schreibrechte für dieses Repo.");
       if (remember) store.set(TOKEN_STORE, t, true);
-      $("tokenState").textContent = "Schlüssel aktiv. Du kannst Aufgaben anlegen, ändern und Testläufe starten.";
       $("fToken").value = "";
       renderTasks(); renderAccess();
       return true;
     } catch (e) {
       token = null; store.del(TOKEN_STORE); renderAccess();
       $("tokenState").textContent = "Schlüssel abgelehnt: " + e.message;
-      if (!quiet) toast("Schlüssel abgelehnt.");
+      if (!quiet) toast("Schlüssel abgelehnt");
       return false;
     }
   }
   $("tokenForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const t = $("fToken").value.trim();
-    if (t && await applyToken(t, $("fRemember").checked)) { toast("Schlüssel aktiv."); load(); }
+    if (t && await applyToken(t, $("fRemember").checked)) { toast("Schlüssel aktiv"); load(); }
   });
   $("tokenClear").addEventListener("click", () => {
     store.del(TOKEN_STORE); token = null; renderTasks(); renderAccess();
-    $("tokenState").textContent = "Schlüssel entfernt. Nur lesen.";
-    toast("Schlüssel von diesem Gerät entfernt.");
+    toast("Schlüssel von diesem Gerät entfernt");
   });
   $("ntfyForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const v = $("fNtfy").value.trim().replace(/^https?:\/\/ntfy\.sh\//, "");
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(v)) return toast("Nur Buchstaben, Ziffern, - und _ erlaubt.");
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(v)) return toast("Nur Buchstaben, Ziffern, - und _ erlaubt");
     ntfyBase = v; store.set(NTFY_STORE, v, true); $("fNtfy").value = "";
-    renderTasks(); renderAccess(); toast("Basisthema gespeichert.");
+    renderTasks(); renderAccess(); toast("Basisthema gesichert");
   });
   $("ntfyClear").addEventListener("click", () => {
-    ntfyBase = ""; store.del(NTFY_STORE); renderTasks(); renderAccess(); toast("Basisthema entfernt.");
+    ntfyBase = ""; store.del(NTFY_STORE); renderTasks(); renderAccess(); toast("Basisthema entfernt");
   });
   $("reload").addEventListener("click", load);
 
-  boot();
+  // Leaflet lädt mit "defer"; boot erst danach starten
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
 </script>
 </body>
