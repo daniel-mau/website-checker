@@ -76,6 +76,7 @@
   .sec-head-row { display: flex; justify-content: space-between; align-items: flex-end; margin: 0 0 4px; }
   .sec-head-row .sec-head { margin-bottom: 9px; }
   .sec-foot { font-size: 13px; color: var(--label2); margin: 7px 16px 0; line-height: 1.35; }
+  .sec-foot.warn { color: var(--orange); }
   section.block { margin-bottom: 34px; }
   .group { background: var(--cell); border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); }
   .cell { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 11px 16px; }
@@ -323,6 +324,7 @@
         <label class="cell select-row">
           <span class="grow">Alle Aufgaben prüfen</span>
           <select id="fInterval" data-needs-token>
+            <option value="5">alle 5 Min.</option>
             <option value="10">alle 10 Min.</option>
             <option value="15">alle 15 Min.</option>
             <option value="30">alle 30 Min.</option>
@@ -333,7 +335,7 @@
         <button class="cell action" id="runAll" type="button" data-needs-token>Alle jetzt prüfen</button>
         <button class="cell action destructive" id="pauseAll" type="button" data-needs-token>Alles pausieren</button>
       </div>
-      <p class="sec-foot">GitHub startet geplante Läufe oft einige Minuten später als eingestellt. Ein Lauf prüft alle aktiven Aufgaben nacheinander.</p>
+      <p class="sec-foot" id="taktState">Taktgeber: cron-job.org. Ein Lauf prüft alle aktiven Aufgaben nacheinander.</p>
     </section>
 
     <section class="block">
@@ -470,7 +472,8 @@
   const $ = (id) => document.getElementById(id);
   let vault = null, aesKey = null, token = null, ntfyBase = "";
   let config = { tasks: [] }, state = { tasks: {}, events: [] }, stateExists = false;
-  let wfInfo = null, intervalMin = null, lastRuns = [], editingId = null;
+  let wfInfo = null, lastRuns = [], editingId = null;
+  let sched = { interval: 5, active: true }, taktRun = null, schedCommitAt = null;
   let map = null, mapLayer = null, mapPoints = [], mapKey = "", mapMarkers = {}, editorMap = null, editorMarker = null, editorGeo = null, placeTimer = null;
 
   // --- Hilfen ---------------------------------------------------------------
@@ -604,14 +607,8 @@
   const topicFor = (t) => (ntfyBase ? (t.topic_suffix ? `${ntfyBase}-${t.topic_suffix}` : ntfyBase) : "");
   const hwUrl = (t) => `${String(t.hostel_url || "").split(/[?#]/)[0]}?from=${t.check_in}&to=${t.check_out}&guests=${t.guests || 1}`;
   const taskUrl = (t) => (t.type === "hostelworld" ? hwUrl(t) : t.url);
-  const cronToMinutes = (cron) => {
-    if (!cron) return null;
-    const m = cron.match(/^\*\/(\d+)\s/); if (m) return +m[1];
-    if (/^\d+\s+\*\s/.test(cron)) return 60;
-    return null;
-  };
-  const minutesToCron = (m) => (m >= 60 ? "0 * * * *" : `*/${m} * * * *`);
   const intervalLabel = (m) => (m ? (m >= 60 ? "stündlich" : `alle ${m} Minuten`) : "unbekannt");
+  const isPaused = () => !sched.active || (wfInfo && wfInfo.state !== "active");
   const expired = (t) => t.type === "hostelworld" && t.check_in && new Date(t.check_in + "T00:00:00") <= new Date();
   // Ort aus Hostelworld-Link: …/hosteldetails.php/<Name>/<Ort>/<Nummer>
   const cityFromUrl = (u) => {
@@ -745,12 +742,14 @@
     const results = await Promise.allSettled([
       getFile("config.enc"),
       getFileOrNull("state.enc"),
-      getFile(WF_PATH),
+      getFileOrNull("schedule.json"),
       gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WF}`),
       gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WF}/runs?per_page=10`),
+      gh(`/repos/${OWNER}/${REPO}/actions/workflows/takt.yml/runs?per_page=1`).catch(() => ({ workflow_runs: [] })),
+      gh(`/repos/${OWNER}/${REPO}/commits?path=schedule.json&per_page=1`).catch(() => []),
     ]);
     $("reload").classList.remove("spin");
-    const [cfgR, stateR, wfFileR, wfR, runsR] = results;
+    const [cfgR, stateR, schedR, wfR, runsR, taktR, schedCommitR] = results;
     const firstErr = results.find((r) => r.status === "rejected");
     try {
       if (cfgR.status === "fulfilled") {
@@ -766,9 +765,11 @@
       $("logout").click();
       return;
     }
-    if (wfFileR.status === "fulfilled") {
-      const m = wfFileR.value.text.match(/cron:\s*"([^"]+)"/); intervalMin = cronToMinutes(m ? m[1] : null);
+    if (schedR.status === "fulfilled" && schedR.value) {
+      try { sched = { interval: 5, active: true, ...JSON.parse(schedR.value.text) }; } catch {}
     }
+    taktRun = taktR.status === "fulfilled" ? (taktR.value.workflow_runs || [])[0] || null : null;
+    schedCommitAt = schedCommitR.status === "fulfilled" && schedCommitR.value[0] ? schedCommitR.value[0].commit.committer.date : null;
     wfInfo = wfR.status === "fulfilled" ? wfR.value : null;
     lastRuns = runsR.status === "fulfilled" ? runsR.value.workflow_runs || [] : [];
     $("secretNote").hidden = !(config.tasks.length && !stateExists);
@@ -782,11 +783,11 @@
   }
 
   function renderLead() {
-    const paused = wfInfo && wfInfo.state !== "active";
+    const paused = isPaused();
     const active = config.tasks.filter((t) => t.active !== false && !expired(t)).length;
     const running = lastRuns.find((r) => r.status !== "completed");
     const done = lastRuns.find((r) => r.status === "completed");
-    let txt = paused ? "Alles pausiert." : `${active} von ${config.tasks.length} ${config.tasks.length === 1 ? "Aufgabe" : "Aufgaben"} aktiv · ${intervalLabel(intervalMin)}`;
+    let txt = paused ? "Alles pausiert." : `${active} von ${config.tasks.length} ${config.tasks.length === 1 ? "Aufgabe" : "Aufgaben"} aktiv · ${intervalLabel(sched.interval)}`;
     if (running) txt += " · prüft gerade …";
     else if (done) txt += ` · zuletzt ${ago(done.updated_at)}`;
     $("lead").textContent = txt;
@@ -794,7 +795,7 @@
 
   // [Art, Kurzlabel, Überschrift, Detail]
   function statusOf(t, st) {
-    const paused = (wfInfo && wfInfo.state !== "active") || t.active === false;
+    const paused = isPaused() || t.active === false;
     if (expired(t)) return ["off", "Beendet", "Beendet", "Anreisetag erreicht"];
     if (paused) return ["off", "Pausiert", "Pausiert", t.active === false ? "Diese Aufgabe ist pausiert." : "Die ganze Überwachung ist pausiert."];
     if (!st) return ["wait", "Wartet", "Wartet auf die erste Prüfung", "Startet mit dem nächsten Lauf."];
@@ -949,9 +950,35 @@
 
   // --- Weitere Bereiche -----------------------------------------------------
   function renderSchedule() {
-    if (intervalMin) $("fInterval").value = String(intervalMin);
-    $("pauseAll").textContent = wfInfo && wfInfo.state !== "active" ? "Alles fortsetzen" : "Alles pausieren";
-    $("pauseAll").classList.toggle("destructive", !(wfInfo && wfInfo.state !== "active"));
+    $("fInterval").value = String(sched.interval);
+    $("pauseAll").textContent = isPaused() ? "Alles fortsetzen" : "Alles pausieren";
+    $("pauseAll").classList.toggle("destructive", !isPaused());
+    const box = $("taktState");
+    box.classList.remove("warn");
+    const pending = schedCommitAt && (!taktRun || new Date(taktRun.created_at) < new Date(schedCommitAt) - 2000 || taktRun.status !== "completed");
+    if (pending) {
+      box.textContent = "Wird an cron-job.org übertragen …";
+    } else if (taktRun && taktRun.conclusion !== "success") {
+      box.classList.add("warn");
+      box.replaceChildren("Übertragung an cron-job.org fehlgeschlagen. ",
+        el("a", { href: taktRun.html_url, target: "_blank", rel: "noopener", textContent: "Protokoll" }),
+        " · Secret ", el("code", { textContent: "CRONJOB_API_KEY" }), " ",
+        el("a", { href: `${REPO_URL}/settings/secrets/actions`, target: "_blank", rel: "noopener", textContent: "prüfen" }), ".");
+    } else if (taktRun) {
+      box.textContent = `Taktgeber: cron-job.org · übernommen ${fmtDateTime(taktRun.updated_at)}. ${sched.active ? "Ein Lauf prüft alle aktiven Aufgaben nacheinander." : "Pausiert: Es laufen keine automatischen Prüfungen."}`;
+    } else {
+      box.textContent = "Taktgeber: cron-job.org. Takt oder Pause hier ändern, die Seite überträgt es automatisch.";
+    }
+  }
+  async function saveSchedule(patch) {
+    const f = await getFileOrNull("schedule.json");
+    let cur = { interval: 5, active: true };
+    if (f) { try { cur = { ...cur, ...JSON.parse(f.text) }; } catch {} }
+    const next = { ...cur, ...patch };
+    await putFile("schedule.json", JSON.stringify(next, null, 2) + "\n", f ? f.sha : undefined, next.active ? `Takt: alle ${next.interval} Min.` : "Takt: pausiert");
+    sched = next; schedCommitAt = new Date().toISOString();
+    renderLead(); renderSchedule(); renderTasks(); renderMap(); renderAccess();
+    [15000, 35000, 70000].forEach((ms) => setTimeout(load, ms));
   }
   function renderRuns() {
     const box = $("runs"); box.replaceChildren();
@@ -962,7 +989,7 @@
       else if (r.conclusion !== "success") { cls = "warn"; text = r.conclusion === "cancelled" ? "Abgebrochen" : "Fehler"; }
       box.append(el("a", { class: "cell tap", href: r.html_url, target: "_blank", rel: "noopener", style: "color:inherit" },
         el("span", { class: "dot " + cls }),
-        el("span", { class: "grow", textContent: text + (r.event === "schedule" ? "" : " · manuell") }),
+        el("span", { class: "grow", textContent: text + (r.display_title === "Takt" ? " · Takt" : r.event === "schedule" ? " · Reserve" : " · manuell") }),
         el("span", { class: "when", textContent: fmtDateTime(r.created_at) }),
         el("span", { class: "chev", textContent: "›" })));
     });
@@ -1118,20 +1145,23 @@
 
   $("fInterval").addEventListener("change", (e) => guarded(e.currentTarget, async () => {
     const want = parseInt($("fInterval").value, 10);
-    const wf = await getFile(WF_PATH);
-    const m = wf.text.match(/cron:\s*"([^"]+)"/);
-    if (!m) throw new Error("Zeitplan in der Workflow-Datei nicht gefunden.");
-    if (cronToMinutes(m[1]) === want) return;
-    await putFile(WF_PATH, wf.text.replace(/cron:\s*"[^"]+"/, `cron: "${minutesToCron(want)}"`), wf.sha, "Takt geändert");
-    intervalMin = want; renderLead(); toast(`Takt gesichert · ${intervalLabel(want)}`);
+    if (want === sched.interval) return;
+    await saveSchedule({ interval: want });
+    toast(`Takt gesichert · ${intervalLabel(want)} · cron-job.org übernimmt ihn in ca. 30 Sek.`, 5000);
   }));
   $("runAll").addEventListener("click", (e) => guarded(e.currentTarget, async () => {
     await dispatch("", false); toast("Prüfung gestartet · Ergebnis in ca. 2 Min."); setTimeout(load, 8000);
   }));
   $("pauseAll").addEventListener("click", (e) => guarded(e.currentTarget, async () => {
-    const paused = wfInfo && wfInfo.state !== "active";
-    await gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WF}/${paused ? "enable" : "disable"}`, { method: "PUT" });
-    toast(paused ? "Überwachung läuft wieder" : "Alles pausiert"); await load();
+    // Falls der Workflow früher über GitHub deaktiviert wurde, wieder einschalten
+    if (wfInfo && wfInfo.state !== "active") {
+      await gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WF}/enable`, { method: "PUT" });
+      wfInfo.state = "active";
+      if (sched.active) { toast("Überwachung läuft wieder"); return load(); }
+    }
+    const resume = !sched.active;
+    await saveSchedule({ active: resume });
+    toast(resume ? "Überwachung läuft wieder" : "Alles pausiert · auch cron-job.org");
   }));
 
   // --- Zugang ---------------------------------------------------------------
