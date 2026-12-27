@@ -148,6 +148,8 @@
   .mini-map { height: 170px; background: var(--fill); }
   .map-empty { display: grid; place-items: center; height: 100%; color: var(--label2); font-size: 15px; }
   .leaflet-container { font: inherit; background: var(--fill); }
+  .leaflet-tile-pane { filter: saturate(.75) contrast(.95); }
+  @media (prefers-color-scheme: dark) { .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.5); } }
   .leaflet-control-attribution { font-size: 10px !important; background: color-mix(in srgb, var(--cell) 75%, transparent) !important; color: var(--label2) !important; }
   .leaflet-control-attribution a { color: var(--label2) !important; }
   .leaflet-popup-content-wrapper { border-radius: 12px; background: var(--cell); color: var(--label); box-shadow: 0 8px 30px rgba(0,0,0,.18); }
@@ -797,10 +799,11 @@
 
   // --- Weltkarte ------------------------------------------------------------
   const darkMode = () => matchMedia("(prefers-color-scheme: dark)").matches;
+  // Offizielle OpenStreetMap-Kacheln (ohne Schlüssel); dunkel per CSS-Filter
   function tiles() {
-    return L.tileLayer(`https://{s}.basemaps.cartocdn.com/${darkMode() ? "dark_all" : "rastertiles/voyager"}/{z}/{x}/{y}{r}.png`, {
-      subdomains: "abcd", maxZoom: 18,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    return L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     });
   }
   const pinIcon = (kind) => L.divIcon({ className: "", html: `<span class="pin ${kind}"></span>`, iconSize: [18, 18], iconAnchor: [9, 9], popupAnchor: [0, -10] });
