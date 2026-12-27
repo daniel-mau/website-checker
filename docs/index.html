@@ -248,7 +248,7 @@
     <section class="card">
       <h2>Zugang</h2>
       <form id="ntfyForm">
-        <label>Dein ntfy-Basisthema <small>Das Thema, das als Secret <code>NTFY_TOPIC</code> hinterlegt ist. Damit zeigt die Seite die Themen der Aufgaben an und schickt Sofort-Tests direkt an ntfy. Es bleibt nur in diesem Browser.</small>
+        <label>Dein ntfy-Basisthema <small>Das Thema, das als Secret <code>NTFY_TOPIC</code> hinterlegt ist. Damit zeigt die Seite die Themen der Aufgaben an, und „In ntfy testen“ öffnet das richtige Thema. Es bleibt nur in diesem Browser.</small>
           <input id="fNtfy" autocomplete="off" spellcheck="false" placeholder="z. B. aylen-aike-…">
         </label>
         <div class="row">
@@ -618,7 +618,7 @@
           ),
         ),
         el("div", { class: "actions" },
-          el("button", { class: "btn", type: "button", textContent: "Test-Push (sofort)", disabled: !topic, on: { click: (e) => directTest(e.currentTarget, t) } }),
+          el("button", { class: "btn", type: "button", textContent: "In ntfy testen", disabled: !topic, title: "Öffnet das Thema in ntfy, dort eine Testnachricht senden", on: { click: () => ntfyTest(t) } }),
           needs(el("button", { class: "btn", type: "button", textContent: "Testlauf über GitHub", on: { click: (e) => guarded(e.currentTarget, async () => { await dispatch(t.id, true); toast(`Testlauf für „${t.name}“ gestartet. Push in ca. 1–2 Minuten.`); setTimeout(load, 8000); }) } })),
           needs(el("button", { class: "btn", type: "button", textContent: "Bearbeiten", on: { click: () => openEditor(t) } })),
           needs(el("button", { class: "btn", type: "button", textContent: t.active === false ? "Aktivieren" : "Pausieren", on: { click: (e) => guarded(e.currentTarget, () => toggleTask(t)) } })),
@@ -672,17 +672,13 @@
     try { await navigator.clipboard.writeText(text); toast("Kopiert. In der ntfy-App auf + tippen und einfügen."); }
     catch { prompt("Zum Kopieren:", text); }
   }
-  async function directTest(btn, t) {
+  // ntfy.sh nimmt keine Nachrichten von fremden Webseiten an. Deshalb öffnet der
+  // Sofort-Test das Thema in der ntfy-Web-App, dort schickt man die Testnachricht selbst.
+  function ntfyTest(t) {
     const topic = topicFor(t);
     if (!topic) return toast("Bitte zuerst bei „Zugang“ das Basisthema eintragen.");
-    await guarded(btn, async () => {
-      let res;
-      try {
-        res = await fetch(NTFY + "/", { method: "POST", body: JSON.stringify({ topic, title: `Test: ${t.name}`, message: "Sofort-Test von der Steuerseite. Wenn du das liest, ist das Thema richtig abonniert.", tags: ["test_tube"], click: taskUrl(t) }) });
-      } catch { throw new Error("ntfy nicht erreichbar. Nimm stattdessen „Testlauf über GitHub“."); }
-      if (!res.ok) throw new Error(`ntfy antwortet mit ${res.status}`);
-      toast("Gesendet. Die Nachricht sollte in wenigen Sekunden auf dem iPhone sein.");
-    });
+    window.open(`${NTFY}/${encodeURIComponent(topic)}`, "_blank", "noopener");
+    toast("ntfy öffnet sich. Unten eine Nachricht eintippen und senden, sie sollte sofort auf dem iPhone erscheinen.", 7000);
   }
   async function toggleTask(t) {
     const on = t.active === false;
