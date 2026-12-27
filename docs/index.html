@@ -983,7 +983,7 @@
   function renderRuns() {
     const box = $("runs"); box.replaceChildren();
     if (!lastRuns.length) { box.append(el("div", { class: "cell empty" }, "Noch keine Läufe.")); return; }
-    lastRuns.slice(0, 6).forEach((r) => {
+    lastRuns.slice(0, 5).forEach((r) => {
       let cls = "ok", text = "Geprüft";
       if (r.status !== "completed") { cls = "run"; text = "Läuft"; }
       else if (r.conclusion !== "success") { cls = "warn"; text = r.conclusion === "cancelled" ? "Abgebrochen" : "Fehler"; }
