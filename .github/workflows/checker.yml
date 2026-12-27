@@ -1,10 +1,12 @@
 name: Website-Checker
+run-name: ${{ inputs.source == 'takt' && 'Takt' || github.event_name == 'schedule' && 'Reserve' || 'Manuell' }}
 
 # Aufgaben liegen verschluesselt in config.enc und werden ueber die Steuerseite (docs/) gepflegt.
-# Den Takt unten aendert die Steuerseite automatisch.
+# Den Takt gibt cron-job.org vor (eingestellt ueber schedule.json, siehe takt.yml).
+# Der Zeitplan unten ist nur eine stuendliche Reserve, falls cron-job.org ausfaellt.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "41 * * * *"
   workflow_dispatch:
     inputs:
       test_push:
@@ -15,6 +17,10 @@ on:
         description: "Nur diese Aufgabe (ID), leer = alle"
         type: string
         default: ""
+      source:
+        description: "Ausloeser (takt oder manuell)"
+        type: string
+        default: "manuell"
 
 permissions:
   contents: write   # zum Speichern von state.enc
@@ -32,23 +38,39 @@ jobs:
         with:
           ref: main   # immer den neuesten Stand, nicht den beim Start ausgeloesten
 
+      # Automatische Laeufe (Takt, Reserve) entfallen, solange auf der Seite pausiert ist.
+      - name: Pause pruefen
+        id: pause
+        env:
+          SOURCE: ${{ inputs.source || github.event_name }}
+        run: |
+          active=$(python3 -c "import json;print(str(json.load(open('schedule.json')).get('active',True)).lower())" 2>/dev/null || echo true)
+          if [ "$active" = "false" ] && { [ "$SOURCE" = "takt" ] || [ "$SOURCE" = "schedule" ]; }; then
+            echo "Pausiert, keine Pruefung."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/setup-python@v5
+        if: steps.pause.outputs.skip != 'true'
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Browser-Cache
+        if: steps.pause.outputs.skip != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
 
       - name: Abhaengigkeiten installieren
+        if: steps.pause.outputs.skip != 'true'
         run: |
           pip install -r requirements.txt
           python -m playwright install --with-deps chromium
 
       - name: Aufgaben pruefen
+        if: steps.pause.outputs.skip != 'true'
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           VAULT_PASSWORD: ${{ secrets.VAULT_PASSWORD }}
@@ -57,6 +79,7 @@ jobs:
         run: python checker.py
 
       - name: Status speichern
+        if: steps.pause.outputs.skip != 'true'
         run: |
           if [ -n "$(git status --porcelain state.enc)" ]; then
             git config user.name "website-checker"
