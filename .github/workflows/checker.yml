@@ -1,0 +1,66 @@
+name: Website-Checker
+
+# Aufgaben liegen verschluesselt in config.enc und werden ueber die Steuerseite (docs/) gepflegt.
+# Den Takt unten aendert die Steuerseite automatisch.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      test_push:
+        description: "Test-Benachrichtigung senden"
+        type: boolean
+        default: false
+      task:
+        description: "Nur diese Aufgabe (ID), leer = alle"
+        type: string
+        default: ""
+
+permissions:
+  contents: write   # zum Speichern von state.enc
+
+concurrency:
+  group: website-checker
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Browser-Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+
+      - name: Abhaengigkeiten installieren
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Aufgaben pruefen
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          VAULT_PASSWORD: ${{ secrets.VAULT_PASSWORD }}
+          TEST_PUSH: ${{ inputs.test_push }}
+          ONLY_TASK: ${{ inputs.task }}
+        run: python checker.py
+
+      - name: Status speichern
+        run: |
+          if [ -n "$(git status --porcelain state.enc)" ]; then
+            git config user.name "website-checker"
+            git config user.email "website-checker@users.noreply.github.com"
+            git add state.enc
+            git commit -m "Status aktualisiert"
+            git pull --rebase --quiet
+            git push
+          fi
