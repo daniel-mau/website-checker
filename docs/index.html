@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Website-Checker</title>
+<style>
+  :root {
+    --bg: #f4f2ec; --card: #ffffff; --ink: #1d2327; --muted: #5f6b72; --line: #e2ded4;
+    --accent: #0f5c63; --accent-ink: #ffffff;
+    --ok: #1f7a4d; --ok-bg: #e5f4ec; --info: #1d4f91; --info-bg: #e6eefa;
+    --warn: #a35a06; --warn-bg: #fbf0df; --off-bg: #ededed; --danger: #b3261e;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121618; --card: #1b2124; --ink: #e9eef0; --muted: #9aa8ae; --line: #2b3337;
+      --accent: #4fb3b8; --accent-ink: #0b1314;
+      --ok: #5fd39a; --ok-bg: #16302a; --info: #8db8f2; --info-bg: #1a2535;
+      --warn: #f0b35c; --warn-bg: #33281a; --off-bg: #262626; --danger: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; padding-top: max(20px, env(safe-area-inset-top)); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  .lead { color: var(--muted); margin: 0 0 16px; font-size: .95rem; }
+  h2 { font-size: 1rem; margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  .narrow { max-width: 420px; margin: 12vh auto 0; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    font: inherit; font-weight: 600; font-size: .9rem; padding: 8px 12px; border-radius: 10px;
+    cursor: pointer; text-decoration: none; min-height: 40px;
+  }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .btn.danger { color: var(--danger); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  .task { padding: 0; overflow: hidden; }
+  .task .head { padding: 14px 16px 12px; }
+  .task .title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .task .name { font-weight: 700; font-size: 1.08rem; }
+  .tag { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; }
+  .status { margin-top: 10px; border-radius: 10px; padding: 10px 12px; }
+  .status .big { font-weight: 700; }
+  .status .small { font-size: .88rem; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+  .status.ok { background: var(--ok-bg); } .status.ok .big { color: var(--ok); }
+  .status.info { background: var(--info-bg); } .status.info .big { color: var(--info); }
+  .status.warn { background: var(--warn-bg); } .status.warn .big { color: var(--warn); }
+  .status.off, .status.wait { background: var(--off-bg); }
+  .meta { font-size: .88rem; color: var(--muted); margin-top: 10px; display: grid; gap: 3px; }
+  .meta a { overflow-wrap: anywhere; }
+  .topic { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .task .actions { border-top: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 6px; }
+
+  ul.list { list-style: none; margin: 0; padding: 0; }
+  ul.list li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: .92rem; }
+  ul.list li:first-child { border-top: 0; }
+  ul.list .when { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; background: var(--muted); }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.run { background: var(--accent); }
+
+  form { display: grid; gap: 14px; }
+  label { display: grid; gap: 6px; font-size: .9rem; font-weight: 600; }
+  label small { font-weight: 400; color: var(--muted); }
+  label.check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+  label.check input { width: auto; min-height: 0; }
+  input, select {
+    font: inherit; font-weight: 400; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; width: 100%;
+  }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 480px) { .grid3 { grid-template-columns: 1fr 1fr; } .grid2 { grid-template-columns: 1fr; } h1 { font-size: 1.2rem; } }
+  header .row { flex-wrap: nowrap; }
+  .note { font-size: .86rem; color: var(--muted); margin: 0; }
+  .banner { border-radius: 10px; padding: 12px 14px; font-size: .92rem; margin-bottom: 12px; }
+  .banner.warn { background: var(--warn-bg); color: var(--warn); }
+  .banner.info { background: var(--info-bg); color: var(--info); }
+  .banner ol { margin: 8px 0 0; padding-left: 20px; }
+  .muted { color: var(--muted); }
+  details summary { cursor: pointer; font-weight: 600; }
+  details ol { padding-left: 20px; margin: 10px 0; }
+  details li { margin: 4px 0; }
+  code { font-size: .85em; background: var(--bg); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
+  #editor { border: 2px solid var(--accent); }
+  #toast {
+    position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-size: .92rem;
+    opacity: 0; pointer-events: none; transition: opacity .2s; max-width: calc(100% - 32px); z-index: 10;
+  }
+  #toast.show { opacity: 1; }
+  a { color: var(--accent); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <!-- Wird geladen -->
+  <section id="bootView" class="card narrow muted">Lade …</section>
+
+  <!-- Anmeldung -->
+  <section id="loginView" class="card narrow" hidden>
+    <h1 style="margin-bottom:14px">Website-Checker</h1>
+    <form id="loginForm">
+      <label>Passwort <input id="fLoginPw" type="password" autocomplete="current-password" required></label>
+      <label class="check"><input id="fStay" type="checkbox" checked> Auf diesem Gerät angemeldet bleiben</label>
+      <button class="btn primary" type="submit" id="loginBtn">Anmelden</button>
+      <p class="note" id="loginMsg"></p>
+    </form>
+  </section>
+
+  <!-- Ersteinrichtung -->
+  <section id="setupView" class="card narrow" hidden style="margin-top:6vh">
+    <h1 style="margin-bottom:6px">Einrichten</h1>
+    <p class="note" style="margin-bottom:14px">Einmalig: Lege ein Login-Passwort fest. Damit werden alle Aufgaben verschlüsselt, und ohne dieses Passwort sieht niemand etwas, auch nicht im Repo. Zum Speichern braucht die Seite deinen GitHub-Schlüssel.</p>
+    <form id="setupForm">
+      <label>GitHub-Schlüssel (Fine-grained token) <input id="fSetupToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" required></label>
+      <label>Login-Passwort <small>Mindestens 12 Zeichen. Am besten ein Satz aus mehreren Wörtern.</small>
+        <input id="fSetupPw" type="password" autocomplete="new-password" required></label>
+      <label>Passwort wiederholen <input id="fSetupPw2" type="password" autocomplete="new-password" required></label>
+      <button class="btn primary" type="submit" id="setupBtn">Verschlüsselung einrichten</button>
+      <p class="note" id="setupMsg"></p>
+    </form>
+    <details style="margin-top:14px">
+      <summary>So erstellst du den GitHub-Schlüssel</summary>
+      <ol class="keyHelp"></ol>
+    </details>
+  </section>
+
+  <!-- App -->
+  <div id="appView" hidden>
+    <header>
+      <h1>Website-Checker</h1>
+      <div class="row">
+        <button class="btn" id="reload" type="button">↻</button>
+        <button class="btn" id="logout" type="button">Abmelden</button>
+      </div>
+    </header>
+    <p class="lead" id="lead">Lade …</p>
+
+    <div class="banner warn" id="secretNote" hidden>
+      <b>Letzter Schritt der Einrichtung:</b> Der Checker kann deine Aufgaben erst lesen, wenn er dein Login-Passwort kennt.
+      <ol>
+        <li><a id="secretLink" href="#" target="_blank" rel="noopener">Neues Secret in GitHub anlegen</a></li>
+        <li>Name: <code>VAULT_PASSWORD</code>, Wert: dein Login-Passwort</li>
+        <li>„Add secret“ klicken, dann hier „Alle jetzt prüfen“</li>
+      </ol>
+    </div>
+    <div class="banner warn" id="lockNote" hidden>Zum Anlegen, Ändern und für Testläufe unten bei „Zugang“ deinen GitHub-Schlüssel eintragen.</div>
+
+    <div class="between" style="margin-bottom:12px">
+      <h2 style="margin:0">Aufgaben</h2>
+      <button class="btn primary" id="newTask" type="button" data-needs-token>+ Neue Aufgabe</button>
+    </div>
+
+    <section class="card" id="editor" hidden>
+      <h2 id="editorTitle">Neue Aufgabe</h2>
+      <form id="taskForm" novalidate>
+        <label>Art
+          <select id="fType">
+            <option value="website">Website: melden, wenn sich etwas ändert</option>
+            <option value="hostelworld">Hostelworld: melden, wenn ein Bett frei wird</option>
+          </select>
+        </label>
+        <label>Name <input id="fName" maxlength="60" placeholder="z. B. Konzertkarten Elbphilharmonie"></label>
+        <div data-type="website">
+          <label>Adresse der Seite <input id="fUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://…"></label>
+        </div>
+        <div data-type="website">
+          <label>Nur diesen Bereich beobachten <small>Optional: CSS-Selektor, z. B. <code>#preis</code> oder <code>.ticket-status</code>. Leer lassen für die ganze Seite. Ein Bereich verhindert Fehlalarme durch Werbung oder Uhrzeiten.</small>
+            <input id="fSelector" autocomplete="off" spellcheck="false" placeholder="leer = ganze Seite">
+          </label>
+        </div>
+        <div data-type="hostelworld">
+          <label>Hostelworld-Link <small>Link zur Unterkunft. Daten und Gäste werden automatisch ergänzt.</small>
+            <input id="fHwUrl" type="url" inputmode="url" autocomplete="off">
+          </label>
+        </div>
+        <div class="grid3" data-type="hostelworld">
+          <label>Anreise <input id="fIn" type="date"></label>
+          <label>Abreise <input id="fOut" type="date"></label>
+          <label>Gäste <input id="fGuests" type="number" min="1" max="12" value="1"></label>
+        </div>
+        <div data-type="hostelworld">
+          <label>Erinnern, solange frei
+            <select id="fRemind">
+              <option value="30">alle 30 Minuten</option>
+              <option value="60" selected>jede Stunde</option>
+              <option value="120">alle 2 Stunden</option>
+              <option value="0">nie</option>
+            </select>
+          </label>
+        </div>
+        <label class="check"><input id="fBaseTopic" type="checkbox"> An mein Basisthema melden statt an ein eigenes Thema</label>
+        <p class="note" id="editorNote"></p>
+        <div class="row">
+          <button class="btn primary" type="submit" id="saveTask">Speichern</button>
+          <button class="btn" type="button" id="cancelTask">Abbrechen</button>
+        </div>
+      </form>
+    </section>
+
+    <div id="tasks"></div>
+
+    <section class="card">
+      <h2>Zeitplan</h2>
+      <div class="grid2">
+        <label>Alle Aufgaben prüfen
+          <select id="fInterval" data-needs-token>
+            <option value="10">alle 10 Minuten</option>
+            <option value="15">alle 15 Minuten</option>
+            <option value="30">alle 30 Minuten</option>
+            <option value="60">stündlich</option>
+          </select>
+        </label>
+        <div style="display:grid;align-content:end">
+          <div class="row">
+            <button class="btn" id="saveInterval" type="button" data-needs-token>Takt speichern</button>
+            <button class="btn" id="runAll" type="button" data-needs-token>Alle jetzt prüfen</button>
+            <button class="btn" id="pauseAll" type="button" data-needs-token>Alles pausieren</button>
+          </div>
+        </div>
+      </div>
+      <p class="note" style="margin-top:10px">GitHub startet geplante Läufe oft einige Minuten später als eingestellt. Ein Lauf prüft alle aktiven Aufgaben nacheinander.</p>
+    </section>
+
+    <section class="card">
+      <h2>Letzte Läufe</h2>
+      <ul class="list" id="runs"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Verlauf</h2>
+      <ul class="list" id="history"></ul>
+    </section>
+
+    <section class="card">
+      <h2>Zugang</h2>
+      <form id="ntfyForm">
+        <label>Dein ntfy-Basisthema <small>Das Thema, das als Secret <code>NTFY_TOPIC</code> hinterlegt ist. Damit zeigt die Seite die Themen der Aufgaben an und schickt Sofort-Tests direkt an ntfy. Es bleibt nur in diesem Browser.</small>
+          <input id="fNtfy" autocomplete="off" spellcheck="false" placeholder="z. B. aylen-aike-…">
+        </label>
+        <div class="row">
+          <button class="btn primary" type="submit">Thema speichern</button>
+          <button class="btn" type="button" id="ntfyClear">Entfernen</button>
+        </div>
+        <p class="note" id="ntfyState"></p>
+      </form>
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      <form id="tokenForm">
+        <label>GitHub-Schlüssel (Fine-grained token) <small>Zum Anlegen und Ändern von Aufgaben und für Testläufe über GitHub.</small>
+          <input id="fToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+        </label>
+        <label class="check"><input id="fRemember" type="checkbox" checked> Auf diesem Gerät merken</label>
+        <div class="row">
+          <button class="btn primary" type="submit">Schlüssel verwenden</button>
+          <button class="btn" type="button" id="tokenClear">Schlüssel entfernen</button>
+        </div>
+        <p class="note" id="tokenState">Nur lesen.</p>
+      </form>
+      <details style="margin-top:14px">
+        <summary>So erstellst du den GitHub-Schlüssel</summary>
+        <ol class="keyHelp"></ol>
+      </details>
+    </section>
+
+    <p class="note" id="footer"></p>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  // --- Repo bestimmen -------------------------------------------------------
+  const FALLBACK = { owner: "daniel-mau", repo: "website-checker" };
+  const host = location.hostname.match(/^([^.]+)\.github\.io$/i);
+  const seg = location.pathname.split("/").filter(Boolean)[0];
+  const OWNER = host ? host[1] : FALLBACK.owner;
+  const REPO = host && seg ? seg : FALLBACK.repo;
+  const WF = "checker.yml";
+  const WF_PATH = ".github/workflows/" + WF;
+  const API = "https://api.github.com";
+  const NTFY = "https://ntfy.sh";
+  const REPO_URL = `https://github.com/${OWNER}/${REPO}`;
+  const KEY_STORE = "wc-key";
+  const TOKEN_STORE = "wc-token";
+  const NTFY_STORE = "wc-ntfy";
+  const ITERATIONS = 600000;
+
+  const $ = (id) => document.getElementById(id);
+  let vault = null;
+  let aesKey = null;
+  let token = null;
+  let ntfyBase = "";
+  let config = { tasks: [] };
+  let state = { tasks: {}, events: [] };
+  let stateExists = false;
+  let wfInfo = null;
+  let intervalMin = null;
+  let lastRuns = [];
+  let editingId = null;
+
+  // --- Hilfen ---------------------------------------------------------------
+  const store = {
+    get(k) { try { return localStorage.getItem(k) || sessionStorage.getItem(k); } catch { return null; } },
+    set(k, v, persist = true) { try { (persist ? localStorage : sessionStorage).setItem(k, v); } catch {} },
+    del(k) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch {} },
+  };
+  const toast = (msg, ms = 3500) => {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), ms);
+  };
+  const el = (tag, props = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "class") n.className = v;
+      else if (k === "on") for (const [ev, fn] of Object.entries(v)) n.addEventListener(ev, fn);
+      else if (k in n) n[k] = v; else n.setAttribute(k, v);
+    }
+    kids.flat().forEach((c) => c != null && n.append(c.nodeType ? c : document.createTextNode(String(c))));
+    return n;
+  };
+  const show = (view) => ["bootView", "loginView", "setupView", "appView"].forEach((v) => { $(v).hidden = v !== view; });
+  const fmtDateTime = (d) => new Date(d).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const fmtDate = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const ago = (d) => {
+    const min = Math.round((Date.now() - new Date(d).getTime()) / 60000);
+    if (min < 1) return "gerade eben";
+    if (min < 60) return `vor ${min} Min.`;
+    const h = Math.round(min / 60);
+    if (h < 48) return `vor ${h} Std.`;
+    return `vor ${Math.round(h / 24)} Tagen`;
+  };
+  const shortUrl = (u) => { try { const x = new URL(u); return x.hostname.replace(/^www\./, "") + (x.pathname.length > 1 ? x.pathname : ""); } catch { return u; } };
+  const rand = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+
+  // --- Base64 und Verschlüsselung --------------------------------------------
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const toB64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  const fromB64 = (s) => Uint8Array.from(atob(s.replace(/\s/g, "")), (c) => c.charCodeAt(0));
+
+  async function deriveRaw(password, saltB64, iterations) {
+    const base = await crypto.subtle.importKey("raw", enc.encode(password.normalize("NFC")), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: fromB64(saltB64), iterations }, base, 256);
+    return new Uint8Array(bits);
+  }
+  const importAes = (raw) => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+  async function sealBox(key, obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(obj))));
+    return { v: 1, iv: toB64(iv), data: toB64(data) };
+  }
+  async function openBox(key, box) {
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(box.iv) }, key, fromB64(box.data));
+    return JSON.parse(dec.decode(pt));
+  }
+
+  // --- GitHub ---------------------------------------------------------------
+  async function gh(path, opts = {}) {
+    const headers = { Accept: "application/vnd.github+json" };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (opts.body) headers["Content-Type"] = "application/json";
+    const res = await fetch(API + path, { ...opts, headers, cache: "no-store" });
+    if (!res.ok) {
+      let msg = res.statusText;
+      try { msg = (await res.json()).message || msg; } catch {}
+      if (res.status === 403 && /rate limit/i.test(msg)) msg = "GitHub-Abrufgrenze erreicht. Mit Schlüssel gibt es mehr Abrufe, sonst später erneut versuchen.";
+      if (res.status === 409) msg = "Die Datei wurde gerade woanders geändert. Bitte neu laden und erneut speichern.";
+      const err = new Error(msg); err.status = res.status; throw err;
+    }
+    return res.status === 204 ? null : res.json();
+  }
+  async function getFile(path) {
+    const f = await gh(`/repos/${OWNER}/${REPO}/contents/${path}?ref=main`);
+    return { sha: f.sha, text: dec.decode(fromB64(f.content)) };
+  }
+  async function getFileOrNull(path) {
+    try { return await getFile(path); } catch (e) { if (e.status === 404) return null; throw e; }
+  }
+  async function putFile(path, text, sha, message) {
+    return gh(`/repos/${OWNER}/${REPO}/contents/${path}`, {
+      method: "PUT", body: JSON.stringify({ message, content: toB64(enc.encode(text)), sha, branch: "main" }),
+    });
+  }
+  async function saveConfig(mutate) {
+    const fresh = await getFile("config.enc");
+    const cfg = await openBox(aesKey, JSON.parse(fresh.text));
+    cfg.tasks = Array.isArray(cfg.tasks) ? cfg.tasks : [];
+    mutate(cfg);
+    await putFile("config.enc", JSON.stringify(await sealBox(aesKey, cfg)) + "\n", fresh.sha, "Einstellungen aktualisiert");
+    config = cfg;
+  }
+  async function dispatch(taskId, testPush) {
+    await gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WF}/dispatches`, {
+      method: "POST", body: JSON.stringify({ ref: "main", inputs: { test_push: testPush ? "true" : "false", task: taskId || "" } }),
+    });
+  }
+
+  // --- Aufgaben-Helfer -------------------------------------------------------
+  const topicFor = (t) => (ntfyBase ? (t.topic_suffix ? `${ntfyBase}-${t.topic_suffix}` : ntfyBase) : "");
+  const hwUrl = (t) => `${String(t.hostel_url || "").split(/[?#]/)[0]}?from=${t.check_in}&to=${t.check_out}&guests=${t.guests || 1}`;
+  const taskUrl = (t) => (t.type === "hostelworld" ? hwUrl(t) : t.url);
+  const cronToMinutes = (cron) => {
+    if (!cron) return null;
+    const m = cron.match(/^\*\/(\d+)\s/); if (m) return +m[1];
+    if (/^\d+\s+\*\s/.test(cron)) return 60;
+    return null;
+  };
+  const minutesToCron = (m) => (m >= 60 ? "0 * * * *" : `*/${m} * * * *`);
+  const intervalLabel = (m) => (m ? (m >= 60 ? "stündlich" : `alle ${m} Minuten`) : "unbekannt");
+  const expired = (t) => t.type === "hostelworld" && t.check_in && new Date(t.check_in + "T00:00:00") <= new Date();
+
+  // --- Start: Einrichtung oder Anmeldung -------------------------------------
+  async function boot() {
+    document.querySelectorAll(".keyHelp").forEach((ol) => {
+      ol.innerHTML = "";
+      [
+        el("li", {}, el("a", { href: "https://github.com/settings/personal-access-tokens/new", target: "_blank", rel: "noopener", textContent: "Neuen Fine-grained token anlegen" })),
+        el("li", {}, "Name z. B. ", el("code", { textContent: REPO }), ", Ablauf z. B. 30 Tage"),
+        el("li", {}, "Repository access: ", el("b", { textContent: "Only select repositories" }), " → ", el("code", { textContent: REPO })),
+        el("li", {}, "Permissions → Repository: ", el("b", { textContent: "Contents" }), ", ", el("b", { textContent: "Actions" }), " und ", el("b", { textContent: "Workflows" }), " je auf ", el("b", { textContent: "Read and write" })),
+        el("li", {}, "Generate token, kopieren und hier einfügen. Bitte nirgends sonst weitergeben."),
+      ].forEach((li) => ol.append(li));
+    });
+    ntfyBase = store.get(NTFY_STORE) || "";
+    const savedToken = store.get(TOKEN_STORE);
+    if (savedToken) token = savedToken;
+    try {
+      const v = await getFileOrNull("vault.json");
+      vault = v ? JSON.parse(v.text) : null;
+    } catch (e) {
+      $("bootView").textContent = "Nicht erreichbar: " + e.message;
+      return;
+    }
+    if (!vault) { show("setupView"); return; }
+    const savedKey = store.get(KEY_STORE);
+    if (savedKey) {
+      try {
+        const k = await importAes(fromB64(savedKey));
+        await openBox(k, vault.check);
+        aesKey = k;
+        return enterApp();
+      } catch { store.del(KEY_STORE); }
+    }
+    show("loginView");
+    $("fLoginPw").focus();
+  }
+
+  $("loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    $("loginBtn").disabled = true; $("loginMsg").textContent = "Prüfe …";
+    try {
+      const raw = await deriveRaw($("fLoginPw").value, vault.salt, vault.iterations);
+      const k = await importAes(raw);
+      try { await openBox(k, vault.check); } catch { throw new Error("Falsches Passwort."); }
+      aesKey = k;
+      store.set(KEY_STORE, toB64(raw), $("fStay").checked);
+      $("fLoginPw").value = ""; $("loginMsg").textContent = "";
+      enterApp();
+    } catch (err) {
+      $("loginMsg").textContent = err.message;
+    } finally { $("loginBtn").disabled = false; }
+  });
+
+  $("setupForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = $("setupMsg");
+    const pw = $("fSetupPw").value, pw2 = $("fSetupPw2").value, t = $("fSetupToken").value.trim();
+    if (pw.length < 12) return (msg.textContent = "Das Passwort braucht mindestens 12 Zeichen.");
+    if (pw !== pw2) return (msg.textContent = "Die beiden Passwörter stimmen nicht überein.");
+    $("setupBtn").disabled = true; msg.textContent = "Richte ein …";
+    try {
+      token = t;
+      const repo = await gh(`/repos/${OWNER}/${REPO}`);
+      if (repo.permissions && !repo.permissions.push) throw new Error("Der Schlüssel hat keine Schreibrechte für dieses Repo.");
+      if (await getFileOrNull("vault.json")) throw new Error("Hier ist schon eine Verschlüsselung eingerichtet. Bitte Seite neu laden und anmelden.");
+      const salt = toB64(crypto.getRandomValues(new Uint8Array(16)));
+      const raw = await deriveRaw(pw, salt, ITERATIONS);
+      const k = await importAes(raw);
+      const newVault = { v: 1, kdf: "PBKDF2-SHA256", iterations: ITERATIONS, salt, check: await sealBox(k, { ok: true }) };
+      const existingCfg = await getFileOrNull("config.enc");
+      await putFile("config.enc", JSON.stringify(await sealBox(k, { tasks: [] })) + "\n", existingCfg ? existingCfg.sha : undefined, "Einrichtung");
+      await putFile("vault.json", JSON.stringify(newVault, null, 2) + "\n", undefined, "Verschlüsselung eingerichtet");
+      vault = newVault; aesKey = k;
+      store.set(KEY_STORE, toB64(raw), true);
+      store.set(TOKEN_STORE, t, true);
+      $("fSetupPw").value = $("fSetupPw2").value = $("fSetupToken").value = "";
+      enterApp();
+    } catch (err) {
+      token = store.get(TOKEN_STORE);
+      msg.textContent = "Fehler: " + err.message;
+    } finally { $("setupBtn").disabled = false; }
+  });
+
+  function enterApp() {
+    show("appView");
+    $("secretLink").href = `${REPO_URL}/settings/secrets/actions/new`;
+    if (token) applyToken(token, false, true);
+    renderAccess();
+    load();
+    if (!enterApp._timer) enterApp._timer = setInterval(() => { if (!document.hidden && $("editor").hidden && aesKey) load(); }, 3 * 60000);
+  }
+
+  $("logout").addEventListener("click", () => {
+    store.del(KEY_STORE); aesKey = null; config = { tasks: [] }; state = { tasks: {}, events: [] };
+    $("tasks").replaceChildren(); $("history").replaceChildren();
+    show("loginView"); toast("Abgemeldet.");
+  });
+
+  // --- Laden ----------------------------------------------------------------
+  async function load() {
+    $("reload").disabled = true;
+    const results = await Promise.allSettled([
+      getFile("config.enc"),
+      getFileOrNull("state.enc"),
+      getFile(WF_PATH),
+      gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WF}`),
+      gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WF}/runs?per_page=10`),
+    ]);
+    $("reload").disabled = false;
+    const [cfgR, stateR, wfFileR, wfR, runsR] = results;
+    const firstErr = results.find((r) => r.status === "rejected");
+    try {
+      if (cfgR.status === "fulfilled") {
+        config = await openBox(aesKey, JSON.parse(cfgR.value.text));
+        if (!Array.isArray(config.tasks)) config.tasks = [];
+      }
+      if (stateR.status === "fulfilled") {
+        stateExists = !!stateR.value;
+        state = stateR.value ? await openBox(aesKey, JSON.parse(stateR.value.text)) : { tasks: {}, events: [] };
+      }
+    } catch {
+      toast("Daten ließen sich nicht entschlüsseln. Bitte neu anmelden.", 6000);
+      $("logout").click();
+      return;
+    }
+    if (wfFileR.status === "fulfilled") {
+      const m = wfFileR.value.text.match(/cron:\s*"([^"]+)"/); intervalMin = cronToMinutes(m ? m[1] : null);
+    }
+    wfInfo = wfR.status === "fulfilled" ? wfR.value : null;
+    lastRuns = runsR.status === "fulfilled" ? runsR.value.workflow_runs || [] : [];
+
+    $("secretNote").hidden = !(config.tasks.length && !stateExists);
+
+    renderLead(); renderTasks(); renderSchedule(); renderRuns(); renderHistory(); renderAccess();
+    $("footer").replaceChildren(
+      "Stand: " + new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) + " · ",
+      el("a", { href: REPO_URL, target: "_blank", rel: "noopener", textContent: `${OWNER}/${REPO} auf GitHub` }),
+    );
+    if (firstErr) toast("Teilweise nicht geladen: " + firstErr.reason.message, 6000);
+  }
+
+  function renderLead() {
+    const paused = wfInfo && wfInfo.state !== "active";
+    const active = config.tasks.filter((t) => t.active !== false && !expired(t)).length;
+    const running = lastRuns.find((r) => r.status !== "completed");
+    const done = lastRuns.find((r) => r.status === "completed");
+    let txt = paused ? "Alles pausiert." : `${active} von ${config.tasks.length} Aufgaben aktiv, ${intervalLabel(intervalMin)}.`;
+    if (running) txt += " Prüfung läuft gerade …";
+    else if (done) txt += ` Letzte Prüfung ${ago(done.updated_at)}.`;
+    $("lead").textContent = txt;
+  }
+
+  function statusBox(t, st) {
+    const paused = (wfInfo && wfInfo.state !== "active") || t.active === false;
+    if (expired(t)) return ["off", "Beendet", "Anreisetag erreicht"];
+    if (paused) return ["off", "Pausiert", t.active === false ? "Diese Aufgabe ist pausiert." : "Die ganze Überwachung ist pausiert."];
+    if (!st) return ["wait", "Wartet auf erste Prüfung", "Startet mit dem nächsten Lauf."];
+    if ((st.fail_count || 0) > 0) return ["warn", `Prüfung gestört (${st.fail_count}× in Folge)`, st.error_detail || ""];
+    if (t.type === "hostelworld") {
+      if (st.status === "available") return ["ok", "Bett frei – jetzt buchen!", st.detail || ""];
+      if (st.status === "sold_out") return ["info", "Ausgebucht – wird überwacht", st.since ? `Seit ${fmtDateTime(st.since)}` : ""];
+    } else if (st.hash) {
+      if (st.last_change) return ["ok", `Geändert ${ago(st.last_change)}`, `${fmtDateTime(st.last_change)} · ${st.detail || ""}`];
+      return ["info", "Unverändert – wird überwacht", st.since ? `Ausgangsstand vom ${fmtDateTime(st.since)}` : ""];
+    }
+    return ["wait", "Wartet auf erste Prüfung", ""];
+  }
+
+  function renderTasks() {
+    const wrap = $("tasks"); wrap.replaceChildren();
+    if (!config.tasks.length) {
+      wrap.append(el("div", { class: "card muted" }, "Noch keine Aufgaben. Leg mit „+ Neue Aufgabe“ los."));
+      return;
+    }
+    config.tasks.forEach((t) => {
+      const st = (state.tasks || {})[t.id];
+      const [kind, big, small] = statusBox(t, st);
+      const url = taskUrl(t);
+      const topic = topicFor(t);
+      const needs = (b) => { b.dataset.needsToken = ""; return b; };
+      wrap.append(el("section", { class: "card task" },
+        el("div", { class: "head" },
+          el("div", { class: "title" }, el("span", { class: "name", textContent: t.name || t.id }), el("span", { class: "tag", textContent: t.type === "hostelworld" ? "Hostelworld" : "Website" })),
+          el("div", { class: "status " + kind }, el("div", { class: "big", textContent: big }), small ? el("div", { class: "small", textContent: small }) : null),
+          el("div", { class: "meta" },
+            el("div", {}, el("a", { href: url, target: "_blank", rel: "noopener", textContent: shortUrl(url) })),
+            t.type === "hostelworld"
+              ? el("div", {}, `${fmtDate(t.check_in)} – ${fmtDate(t.check_out)}, ${t.guests || 1} ${(t.guests || 1) == 1 ? "Person" : "Personen"}`)
+              : el("div", {}, t.selector ? ["Bereich: ", el("code", { textContent: t.selector })] : "Ganze Seite"),
+            el("div", { class: "topic" }, "ntfy-Thema: ",
+              topic
+                ? [el("code", { textContent: topic }), el("button", { class: "btn", type: "button", textContent: "Kopieren", style: "min-height:30px;padding:3px 8px", on: { click: () => copy(topic) } })]
+                : el("span", { textContent: "unten bei „Zugang“ das Basisthema eintragen, dann steht es hier" })),
+          ),
+        ),
+        el("div", { class: "actions" },
+          el("button", { class: "btn", type: "button", textContent: "Test-Push (sofort)", disabled: !topic, on: { click: (e) => directTest(e.currentTarget, t) } }),
+          needs(el("button", { class: "btn", type: "button", textContent: "Testlauf über GitHub", on: { click: (e) => guarded(e.currentTarget, async () => { await dispatch(t.id, true); toast(`Testlauf für „${t.name}“ gestartet. Push in ca. 1–2 Minuten.`); setTimeout(load, 8000); }) } })),
+          needs(el("button", { class: "btn", type: "button", textContent: "Bearbeiten", on: { click: () => openEditor(t) } })),
+          needs(el("button", { class: "btn", type: "button", textContent: t.active === false ? "Aktivieren" : "Pausieren", on: { click: (e) => guarded(e.currentTarget, () => toggleTask(t)) } })),
+          needs(el("button", { class: "btn danger", type: "button", textContent: "Löschen", on: { click: (e) => guarded(e.currentTarget, () => deleteTask(t)) } })),
+        ),
+      ));
+    });
+  }
+
+  function renderSchedule() {
+    if (intervalMin) $("fInterval").value = String(intervalMin);
+    $("pauseAll").textContent = wfInfo && wfInfo.state !== "active" ? "Alles fortsetzen" : "Alles pausieren";
+  }
+
+  function renderRuns() {
+    const ul = $("runs"); ul.replaceChildren();
+    if (!lastRuns.length) { ul.append(el("li", { class: "muted" }, "Noch keine Läufe.")); return; }
+    lastRuns.slice(0, 8).forEach((r) => {
+      let cls = "ok", text = "geprüft";
+      if (r.status !== "completed") { cls = "run"; text = "läuft"; }
+      else if (r.conclusion !== "success") { cls = "warn"; text = r.conclusion === "cancelled" ? "abgebrochen" : "Fehler (Secret VAULT_PASSWORD prüfen)"; }
+      ul.append(el("li", {},
+        el("span", {}, el("span", { class: "dot " + cls }), el("a", { href: r.html_url, target: "_blank", rel: "noopener", textContent: text + (r.event === "schedule" ? "" : " (manuell)") })),
+        el("span", { class: "when", textContent: fmtDateTime(r.created_at) })));
+    });
+  }
+
+  function renderHistory() {
+    const ul = $("history"); ul.replaceChildren();
+    const items = (state.events || []).slice().reverse();
+    if (!items.length) { ul.append(el("li", { class: "muted" }, "Noch keine Ereignisse.")); return; }
+    items.slice(0, 12).forEach((i) => ul.append(el("li", {},
+      el("span", { textContent: `${i.name}: ${i.text}` }), el("span", { class: "when", textContent: fmtDateTime(i.t) }))));
+  }
+
+  function renderAccess() {
+    const can = !!token;
+    document.querySelectorAll("[data-needs-token]").forEach((b) => { b.disabled = !can; });
+    $("lockNote").hidden = can;
+    $("ntfyState").textContent = ntfyBase ? `Gespeichert: ${ntfyBase}` : "Noch nicht eingetragen.";
+    if (!can && !$("editor").hidden) closeEditor();
+  }
+
+  // --- Aktionen -------------------------------------------------------------
+  async function guarded(btn, fn) {
+    const before = btn.disabled; btn.disabled = true;
+    try { await fn(); } catch (e) { toast("Fehler: " + e.message, 6000); }
+    finally { btn.disabled = before; }
+  }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); toast("Kopiert. In der ntfy-App auf + tippen und einfügen."); }
+    catch { prompt("Zum Kopieren:", text); }
+  }
+  async function directTest(btn, t) {
+    const topic = topicFor(t);
+    if (!topic) return toast("Bitte zuerst bei „Zugang“ das Basisthema eintragen.");
+    await guarded(btn, async () => {
+      let res;
+      try {
+        res = await fetch(NTFY + "/", { method: "POST", body: JSON.stringify({ topic, title: `Test: ${t.name}`, message: "Sofort-Test von der Steuerseite. Wenn du das liest, ist das Thema richtig abonniert.", tags: ["test_tube"], click: taskUrl(t) }) });
+      } catch { throw new Error("ntfy nicht erreichbar. Nimm stattdessen „Testlauf über GitHub“."); }
+      if (!res.ok) throw new Error(`ntfy antwortet mit ${res.status}`);
+      toast("Gesendet. Die Nachricht sollte in wenigen Sekunden auf dem iPhone sein.");
+    });
+  }
+  async function toggleTask(t) {
+    const on = t.active === false;
+    await saveConfig((cfg) => { const x = cfg.tasks.find((y) => y.id === t.id); if (x) x.active = on; });
+    toast(on ? `„${t.name}“ ist wieder aktiv.` : `„${t.name}“ ist pausiert.`);
+    renderTasks(); renderLead(); renderAccess();
+  }
+  async function deleteTask(t) {
+    if (!confirm(`Aufgabe „${t.name}“ wirklich löschen? Der bisherige Stand dieser Aufgabe geht dabei verloren.`)) return;
+    await saveConfig((cfg) => { cfg.tasks = cfg.tasks.filter((y) => y.id !== t.id); });
+    toast(`„${t.name}“ gelöscht.`);
+    renderTasks(); renderLead(); renderAccess();
+  }
+
+  // --- Editor ---------------------------------------------------------------
+  function showTypeFields() {
+    const type = $("fType").value;
+    document.querySelectorAll("[data-type]").forEach((n) => { n.hidden = n.dataset.type !== type; });
+  }
+  function openEditor(t) {
+    editingId = t ? t.id : null;
+    $("editorTitle").textContent = t ? `Bearbeiten: ${t.name}` : "Neue Aufgabe";
+    $("fType").value = t ? t.type || "website" : "website";
+    $("fType").disabled = !!t;
+    $("fName").value = t ? t.name || "" : "";
+    $("fUrl").value = t && t.type !== "hostelworld" ? t.url || "" : "";
+    $("fSelector").value = t ? t.selector || "" : "";
+    $("fHwUrl").value = t && t.type === "hostelworld" ? String(t.hostel_url || "").split(/[?#]/)[0] : "";
+    $("fIn").value = (t && t.check_in) || "";
+    $("fOut").value = (t && t.check_out) || "";
+    $("fGuests").value = (t && t.guests) || 1;
+    $("fRemind").value = String(t && t.remind_minutes != null ? t.remind_minutes : 60);
+    $("fBaseTopic").checked = !!t && !t.topic_suffix;
+    $("editorNote").textContent = t
+      ? "Ändern sich Adresse, Bereich oder Daten, startet die Aufgabe mit einem neuen Ausgangsstand."
+      : "Ohne Haken bekommt die Aufgabe ein eigenes ntfy-Thema. Nach dem Speichern siehst du es in der Aufgabe und kannst es in der App abonnieren.";
+    showTypeFields();
+    $("editor").hidden = false;
+    $("editor").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("fName").focus({ preventScroll: true });
+  }
+  function closeEditor() { $("editor").hidden = true; editingId = null; }
+
+  function readForm() {
+    const type = $("fType").value;
+    const name = $("fName").value.trim();
+    if (!name) throw new Error("Bitte einen Namen angeben.");
+    if (type === "website") {
+      const url = $("fUrl").value.trim();
+      if (!/^https?:\/\/[^\s]+\.[^\s]+/i.test(url)) throw new Error("Bitte eine vollständige Adresse mit https:// angeben.");
+      const selector = $("fSelector").value.trim();
+      if (selector) { try { document.createDocumentFragment().querySelector(selector); } catch { throw new Error("Der Bereich ist kein gültiger CSS-Selektor."); } }
+      return { type, name, url, selector };
+    }
+    const hostel_url = $("fHwUrl").value.trim().split(/[?#]/)[0];
+    const check_in = $("fIn").value, check_out = $("fOut").value;
+    const guests = parseInt($("fGuests").value, 10);
+    const today = new Date().toISOString().slice(0, 10);
+    if (!/^https:\/\/([a-z0-9-]+\.)*hostelworld\.com\/.*\/\d{3,}$/i.test(hostel_url)) throw new Error("Bitte einen Hostelworld-Link zu einer Unterkunft einfügen (endet mit der Hostel-Nummer).");
+    if (!check_in || !check_out || check_out <= check_in) throw new Error("Abreise muss nach der Anreise liegen.");
+    if (check_in <= today) throw new Error("Die Anreise muss in der Zukunft liegen.");
+    if (!(guests >= 1 && guests <= 12)) throw new Error("Gäste: 1 bis 12.");
+    return { type, name, hostel_url, check_in, check_out, guests, remind_minutes: parseInt($("fRemind").value, 10) };
+  }
+
+  $("fType").addEventListener("change", showTypeFields);
+  $("newTask").addEventListener("click", () => openEditor(null));
+  $("cancelTask").addEventListener("click", closeEditor);
+  $("taskForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    guarded($("saveTask"), async () => {
+      const data = readForm();
+      const useBase = $("fBaseTopic").checked;
+      if (editingId) {
+        await saveConfig((cfg) => {
+          const x = cfg.tasks.find((y) => y.id === editingId);
+          if (!x) throw new Error("Aufgabe nicht mehr vorhanden.");
+          Object.assign(x, data);
+          x.topic_suffix = useBase ? "" : (x.topic_suffix || x.id);
+        });
+        toast("Gespeichert. Gilt ab dem nächsten Lauf.");
+      } else {
+        const id = "t" + rand(7);
+        const task = { id, active: true, topic_suffix: useBase ? "" : id, ...data };
+        await saveConfig((cfg) => { cfg.tasks.push(task); });
+        const topic = topicFor(task);
+        toast(topic ? `Angelegt. In ntfy abonnieren: ${topic}` : "Angelegt. Trag bei „Zugang“ das Basisthema ein, dann siehst du das ntfy-Thema.", 8000);
+      }
+      closeEditor(); renderTasks(); renderLead(); renderAccess();
+      if (!stateExists) $("secretNote").hidden = false;
+    });
+  });
+
+  $("saveInterval").addEventListener("click", (e) => guarded(e.currentTarget, async () => {
+    const want = parseInt($("fInterval").value, 10);
+    const wf = await getFile(WF_PATH);
+    const m = wf.text.match(/cron:\s*"([^"]+)"/);
+    if (!m) throw new Error("Zeitplan in der Workflow-Datei nicht gefunden.");
+    if (cronToMinutes(m[1]) === want) return toast("Keine Änderung.");
+    await putFile(WF_PATH, wf.text.replace(/cron:\s*"[^"]+"/, `cron: "${minutesToCron(want)}"`), wf.sha, "Takt geändert");
+    intervalMin = want; renderLead(); toast(`Takt gespeichert: ${intervalLabel(want)}.`);
+  }));
+  $("runAll").addEventListener("click", (e) => guarded(e.currentTarget, async () => {
+    await dispatch("", false); toast("Prüfung aller Aufgaben gestartet. Ergebnis in ca. 2 Minuten."); setTimeout(load, 8000);
+  }));
+  $("pauseAll").addEventListener("click", (e) => guarded(e.currentTarget, async () => {
+    const paused = wfInfo && wfInfo.state !== "active";
+    await gh(`/repos/${OWNER}/${REPO}/actions/workflows/${WF}/${paused ? "enable" : "disable"}`, { method: "PUT" });
+    toast(paused ? "Überwachung läuft wieder." : "Alles pausiert."); await load();
+  }));
+
+  // --- Zugang ---------------------------------------------------------------
+  async function applyToken(t, remember, quiet) {
+    token = t;
+    try {
+      const repo = await gh(`/repos/${OWNER}/${REPO}`);
+      if (repo.permissions && !repo.permissions.push) throw new Error("Schlüssel hat keine Schreibrechte für dieses Repo.");
+      if (remember) store.set(TOKEN_STORE, t, true);
+      $("tokenState").textContent = "Schlüssel aktiv. Du kannst Aufgaben anlegen, ändern und Testläufe starten.";
+      $("fToken").value = "";
+      renderTasks(); renderAccess();
+      return true;
+    } catch (e) {
+      token = null; store.del(TOKEN_STORE); renderAccess();
+      $("tokenState").textContent = "Schlüssel abgelehnt: " + e.message;
+      if (!quiet) toast("Schlüssel abgelehnt.");
+      return false;
+    }
+  }
+  $("tokenForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const t = $("fToken").value.trim();
+    if (t && await applyToken(t, $("fRemember").checked)) { toast("Schlüssel aktiv."); load(); }
+  });
+  $("tokenClear").addEventListener("click", () => {
+    store.del(TOKEN_STORE); token = null; renderTasks(); renderAccess();
+    $("tokenState").textContent = "Schlüssel entfernt. Nur lesen.";
+    toast("Schlüssel von diesem Gerät entfernt.");
+  });
+  $("ntfyForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const v = $("fNtfy").value.trim().replace(/^https?:\/\/ntfy\.sh\//, "");
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(v)) return toast("Nur Buchstaben, Ziffern, - und _ erlaubt.");
+    ntfyBase = v; store.set(NTFY_STORE, v, true); $("fNtfy").value = "";
+    renderTasks(); renderAccess(); toast("Basisthema gespeichert.");
+  });
+  $("ntfyClear").addEventListener("click", () => {
+    ntfyBase = ""; store.del(NTFY_STORE); renderTasks(); renderAccess(); toast("Basisthema entfernt.");
+  });
+  $("reload").addEventListener("click", load);
+
+  boot();
+})();
+</script>
+</body>
+</html>
